@@ -12,8 +12,9 @@
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
-import { getRoutePlans, getTechnicians, getTickets, getCenters } from '../../services/storage';
+import { getRoutePlans, getTechnicians, getTickets, getCenters, upsertAttendanceRecord } from '../../services/storage';
 import { TechnicianRoutePlan, RouteStop, Ticket, Center } from '../../types';
+import { localDate } from '../../lib/date';
 import {
   MapPin, Radio, CheckCircle, AlertCircle, Loader2,
   WifiOff, Navigation, Clock, Wrench, ChevronDown, ChevronUp, Search, Download, Phone,
@@ -167,6 +168,8 @@ export const TechTrackerPage: React.FC = () => {
   const centerMapRef   = useRef<Map<string, Center>>(new Map());
   // Auto-arrive: set of ticketIds already auto-logged this session (prevents re-fire)
   const autoLoggedRef  = useRef<Set<string>>(new Set());
+  // Tracks which calendar date we already auto-marked attendance for (prevents re-fire)
+  const attendanceMarkedDateRef = useRef<string | null>(null);
   // Ref mirrors for use inside callbacks without stale closure
   const employeeIdRef  = useRef(employeeId);
   const techNameRef    = useRef(techName);
@@ -319,6 +322,22 @@ export const TechTrackerPage: React.FC = () => {
         stateRef.current = 'tracking';
         recalc(latitude, longitude, accuracy);
         void upsertLocation(latitude, longitude, accuracy);
+        // Auto-mark attendance as Present on first GPS fix of the day
+        const today = localDate(new Date());
+        if (employeeIdRef.current && attendanceMarkedDateRef.current !== today) {
+          attendanceMarkedDateRef.current = today;
+          try {
+            upsertAttendanceRecord({
+              employeeId: employeeIdRef.current,
+              date: today,
+              status: 'Present',
+              checkInTime: new Date().toTimeString().slice(0, 5),
+              notes: 'Auto-marked: GPS location shared',
+            });
+          } catch (e) {
+            console.warn('[Tracker] Attendance auto-mark failed', e);
+          }
+        }
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
@@ -379,6 +398,7 @@ export const TechTrackerPage: React.FC = () => {
     setUpsertCount(0);
     setNearbyTickets([]);
     autoLoggedRef.current.clear();
+    attendanceMarkedDateRef.current = null;
   }, [releaseWakeLock]);
 
   useEffect(() => () => stopTracking(), [stopTracking]);
