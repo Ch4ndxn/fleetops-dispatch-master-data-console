@@ -10,7 +10,7 @@
  * - "Nearby Tickets" — ALL open/in-progress tickets within NEARBY_RADIUS_KM, sorted by distance
  *   (including unassigned ones), same Mark Arrived / Mark Done buttons
  */
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getRoutePlans, getTechnicians, getTickets, getCenters, upsertAttendanceRecord } from '../../services/storage';
 import { TechnicianRoutePlan, RouteStop, Ticket, Center } from '../../types';
@@ -119,6 +119,20 @@ const DONE_STATUSES = new Set<string>(['Resolved', 'Closed']);
 
 export const TechTrackerPage: React.FC = () => {
   const urlEid = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('eid') ?? '';
+
+  // ── Technician list + city filter ───────────────────────────────
+  const allTechs = useMemo(() => getTechnicians(), []);
+  const cities   = useMemo(() => {
+    const s = new Set<string>();
+    allTechs.forEach(t => { if (t.city) s.add(t.city.trim()); });
+    return Array.from(s).sort();
+  }, [allTechs]);
+
+  const [selectedCity, setSelectedCity]   = useState('');
+  const techsInCity = useMemo(() =>
+    selectedCity ? allTechs.filter(t => t.city?.trim() === selectedCity) : allTechs,
+    [allTechs, selectedCity]
+  );
 
   const [employeeId, setEmployeeId]       = useState(urlEid.toUpperCase());
   const [techName, setTechName]           = useState('');
@@ -531,21 +545,57 @@ export const TechTrackerPage: React.FC = () => {
 
         {/* ID + Name + GPS status */}
         <div className="bg-slate-900 rounded-2xl border border-slate-700 p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
+            {/* City dropdown */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Employee ID</label>
-              <input type="text" value={employeeId} onChange={e => setEmployeeId(e.target.value.toUpperCase())}
-                placeholder="EMP001" disabled={isTracking || isRequesting}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white placeholder-slate-600
-                           focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-40" />
+              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">City</label>
+              <select
+                value={selectedCity}
+                onChange={e => {
+                  setSelectedCity(e.target.value);
+                  setEmployeeId('');
+                  setTechName('');
+                }}
+                disabled={isTracking || isRequesting}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white
+                           focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-40"
+              >
+                <option value="">— Select City —</option>
+                {cities.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
             </div>
+
+            {/* Technician dropdown */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Your Name</label>
-              <input type="text" value={techName} onChange={e => setTechName(e.target.value)}
-                placeholder="Rahul Sharma" disabled={isTracking || isRequesting}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600
-                           focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-40" />
+              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Technician</label>
+              <select
+                value={employeeId}
+                onChange={e => {
+                  const eid = e.target.value;
+                  setEmployeeId(eid);
+                  const tech = allTechs.find(t => t.employeeId?.toUpperCase() === eid);
+                  if (tech?.name) setTechName(tech.name);
+                }}
+                disabled={isTracking || isRequesting}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white
+                           focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-40"
+              >
+                <option value="">— Select Technician —</option>
+                {techsInCity.map(t => (
+                  <option key={t.id} value={t.employeeId?.toUpperCase() ?? ''}>
+                    {t.name} {t.employeeId ? `(${t.employeeId.toUpperCase()})` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
+
+            {/* Show selected EMP ID as read-only confirmation */}
+            {employeeId && (
+              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                <span className="font-mono bg-slate-800 border border-slate-700 px-2 py-0.5 rounded text-emerald-400">{employeeId}</span>
+                <span className="truncate">{techName}</span>
+              </div>
+            )}
           </div>
 
           {isTracking && lastFix && (
