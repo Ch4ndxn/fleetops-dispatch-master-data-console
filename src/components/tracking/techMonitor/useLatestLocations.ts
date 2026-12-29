@@ -32,7 +32,7 @@ export function useLatestLocations() {
       setLocations(prev => {
         const next = new Map(prev);
         for (const row of rows) {
-          const key = row.employee_id?.toUpperCase();
+          const key = row.employee_id?.trim().toUpperCase();
           if (!key) continue;
           const existing = next.get(key);
           if (existing && new Date(existing.updated_at).getTime() > new Date(row.updated_at).getTime()) continue;

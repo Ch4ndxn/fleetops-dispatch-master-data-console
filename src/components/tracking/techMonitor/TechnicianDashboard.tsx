@@ -7,7 +7,7 @@ import { Technician, Ticket } from '../../../types';
 import { TechMap } from './TechMap';
 import { LatestLocation } from './useLatestLocations';
 import {
-  FRESHNESS_STYLE, GEOFENCE_RADIUS_M, HistoryPoint, classifyFreshness, describeFreshness,
+  FRESHNESS_STYLE, GEOFENCE_RADIUS_M, HistoryPoint, classifyFreshness, normEid, describeFreshness,
   formatAgo, formatDateTime, formatDistance, haversineM, summariseRoute,
 } from './monitorUtils';
 
@@ -30,6 +30,8 @@ interface VisitRow {
 
 interface Props {
   tech: Technician;
+  /** Every internal id that maps to this employee (duplicate records are merged). */
+  techIds?: string[];
   location: LatestLocation | undefined;
   technicians: Technician[];
   onSelect: (employeeId: string) => void;
@@ -50,8 +52,8 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, location, technicians, onSelect, onBack }) => {
-  const eid = tech.employeeId.toUpperCase();
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, technicians, onSelect, onBack }) => {
+  const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
   const [follow, setFollow] = useState(false);
@@ -62,11 +64,11 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, location, technicia
 
   // ── Local data ──────────────────────────────────────────────────
   const centers = useMemo(() => getCenters().filter(c => c.latitude && c.longitude), []);
-  const tickets = useMemo(() => getTickets().filter(t => t.assignedTechnicianId === tech.id), [tech.id]);
+  const tickets = useMemo(() => getTickets().filter(t => !!t.assignedTechnicianId && (techIds ?? [tech.id]).includes(t.assignedTechnicianId)), [tech.id, techIds]);
   const open = tickets.filter(t => !DONE.has(t.status));
   const done = tickets.filter(t => DONE.has(t.status));
   const attendance = useMemo(
-    () => getAttendance().filter(a => a.employeeId?.toUpperCase() === eid).sort((a, b) => b.date.localeCompare(a.date)),
+    () => getAttendance().filter(a => normEid(a.employeeId) === eid).sort((a, b) => b.date.localeCompare(a.date)),
     [eid],
   );
 
@@ -166,7 +168,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, location, technicia
             className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
           >
             {technicians.map(t => (
-              <option key={t.id} value={t.employeeId.toUpperCase()}>{t.name} ({t.employeeId.toUpperCase()}) · {t.city}</option>
+              <option key={t.id} value={normEid(t.employeeId)}>{t.name} ({normEid(t.employeeId)}) · {t.city}</option>
             ))}
           </select>
         </div>

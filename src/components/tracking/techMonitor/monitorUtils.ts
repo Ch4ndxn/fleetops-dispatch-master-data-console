@@ -130,3 +130,24 @@ export function summariseRoute(points: HistoryPoint[]): RouteSummary {
     last: points[points.length - 1]?.recorded_at ?? null,
   };
 }
+
+// ── Technician de-duplication ───────────────────────────────────
+export const normEid = (e: string | null | undefined) => (e ?? '').trim().toUpperCase();
+
+/**
+ * Collapses technician records that share an employee ID (ignoring case/whitespace)
+ * into one entry — the most recently updated — and remembers every internal id so
+ * tickets assigned to any duplicate are still attributed to the person.
+ */
+export function dedupeTechnicians<T extends { id: string; employeeId: string; updatedAt?: string }>(list: T[]) {
+  const byEid = new Map<string, { tech: T; ids: string[] }>();
+  for (const t of list) {
+    const key = normEid(t.employeeId);
+    if (!key) continue;
+    const cur = byEid.get(key);
+    if (!cur) { byEid.set(key, { tech: t, ids: [t.id] }); continue; }
+    cur.ids.push(t.id);
+    if ((t.updatedAt ?? '') > (cur.tech.updatedAt ?? '')) cur.tech = t;
+  }
+  return Array.from(byEid.values()).map(v => ({ tech: v.tech, ids: v.ids }));
+}

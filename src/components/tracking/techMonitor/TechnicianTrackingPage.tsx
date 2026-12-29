@@ -5,7 +5,7 @@ import { Technician } from '../../../types';
 import { TechnicianDashboard } from './TechnicianDashboard';
 import { useLatestLocations } from './useLatestLocations';
 import {
-  FRESHNESS_STYLE, Freshness, GEOFENCE_RADIUS_M, classifyFreshness, describeFreshness, haversineM,
+  FRESHNESS_STYLE, Freshness, GEOFENCE_RADIUS_M, classifyFreshness, dedupeTechnicians, describeFreshness, haversineM, normEid,
 } from './monitorUtils';
 
 const DONE = new Set(['Resolved', 'Closed']);
@@ -15,8 +15,11 @@ const FILTERS: { id: 'all' | Freshness; label: string }[] = [
 ];
 
 export const TechnicianTrackingPage: React.FC = () => {
-  const [technicians, setTechnicians] = useState<Technician[]>(() => getTechnicians());
-  useEffect(() => subscribeToDataChanges(() => setTechnicians(getTechnicians())), []);
+  const [rawTechs, setRawTechs] = useState<Technician[]>(() => getTechnicians());
+  useEffect(() => subscribeToDataChanges(() => setRawTechs(getTechnicians())), []);
+  const deduped = useMemo(() => dedupeTechnicians(rawTechs), [rawTechs]);
+  const technicians = useMemo(() => deduped.map(d => d.tech), [deduped]);
+  const idsFor = (eid: string) => deduped.find(d => normEid(d.tech.employeeId) === eid)?.ids ?? [];
 
   const { locations, status, loaded, error } = useLatestLocations();
   const [, setTick] = useState(0);
@@ -35,10 +38,11 @@ export const TechnicianTrackingPage: React.FC = () => {
   const rows = useMemo(() => technicians
     .filter(t => t.employeeId)
     .map(t => {
-      const eid = t.employeeId.toUpperCase();
+      const eid = normEid(t.employeeId);
+      const ids = idsFor(eid);
       const loc = locations.get(eid);
       const f = classifyFreshness(loc?.updated_at);
-      const mine = tickets.filter(k => k.assignedTechnicianId === t.id);
+      const mine = tickets.filter(k => k.assignedTechnicianId && ids.includes(k.assignedTechnicianId));
       const pending = mine.filter(k => !DONE.has(k.status)).length;
       let centre: string | null = null;
       if (loc) {
@@ -57,11 +61,12 @@ export const TechnicianTrackingPage: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [technicians, locations, tickets, centers, city, fresh, q, Math.floor(Date.now() / 15_000)]);
 
-  const selectedTech = selected ? technicians.find(t => t.employeeId?.toUpperCase() === selected) : null;
+  const selectedTech = selected ? technicians.find(t => normEid(t.employeeId) === selected) : null;
   if (selectedTech) {
     return (
       <TechnicianDashboard
         tech={selectedTech}
+        techIds={idsFor(selected!)}
         location={locations.get(selected!)}
         technicians={technicians.filter(t => t.employeeId)}
         onSelect={setSelected}
@@ -70,7 +75,7 @@ export const TechnicianTrackingPage: React.FC = () => {
     );
   }
 
-  const counts = (id: Freshness) => technicians.filter(t => t.employeeId && classifyFreshness(locations.get(t.employeeId.toUpperCase())?.updated_at) === id).length;
+  const counts = (id: Freshness) => technicians.filter(t => t.employeeId && classifyFreshness(locations.get(normEid(t.employeeId))?.updated_at) === id).length;
 
   return (
     <div className="space-y-4">
