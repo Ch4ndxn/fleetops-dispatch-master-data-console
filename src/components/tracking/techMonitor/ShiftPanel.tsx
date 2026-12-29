@@ -14,13 +14,28 @@ export function batteryText(row?: Reading) {
 }
 
 export function useShifts(base:Map<string,LatestLocation>) {
-  const [codes,setCodes]=useState<string[]>([]);
+  const cacheKey='fleetops.selectedShifts.v1';
+  const [codes,setCodes]=useState<string[]>(()=>{
+    try {
+      const list:unknown=JSON.parse(sessionStorage.getItem(cacheKey) || '[]');
+      return Array.isArray(list)?list.filter(c=>typeof c==='string' && /^[a-f0-9]{32}$/.test(c)):[];
+    } catch {return [];}
+  });
+  const [remember,setRemember]=useState(codes.length>0);
+  const [storageError,setStorageError]=useState(false);
+  useEffect(()=>{
+    try{
+      if(remember && codes.length)sessionStorage.setItem(cacheKey,JSON.stringify(codes));
+      else sessionStorage.removeItem(cacheKey);
+      setStorageError(false);
+    }catch{setStorageError(true);}
+  },[remember,codes]);
   const [rows,setRows]=useState<Record<string,Reading>>({});
   const [message,setMessage]=useState('');
   const [input,setInput]=useState('');
   useEffect(()=>{
     const client=supabase;
-    if(!client || !codes.length) {setRows({});return;}
+    if(!client || !codes.length) {setRows({});setMessage('');return;}
     let cancelled=false;
     let timer:number;
     const poll=async()=>{
@@ -56,6 +71,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
   }
   const panel=<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <h2 className="font-semibold">Private shift readings</h2>
+    <p className="text-sm">{codes.length ? readings.size+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
@@ -74,7 +90,8 @@ export function useShifts(base:Map<string,LatestLocation>) {
         <button className="underline" onClick={()=>setCodes(c=>c.filter(x=>x!==code))}>Remove</button>
       </div>;
     })}
-    <p className="text-xs text-slate-500">Codes stay in memory until you close or reload this page. Verify the sender before using a reading.</p>
+    <label className="text-xs text-slate-600"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} /> Keep codes through refreshes in this tab. Leave off on shared computers.</label>
+    {storageError && remember && <p>Tab storage unavailable. Re-enter codes after refreshing.</p>}
   </section>;
   return {locations,readings,panel};
 }
