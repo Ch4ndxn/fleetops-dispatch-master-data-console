@@ -71,7 +71,6 @@ fun JobsScreen(
     onSelectTab: (Int) -> Unit,
     onOpenTicket: (String) -> Unit,
     onAcceptNearby: (TicketEntity) -> Unit,
-    onLoadDemo: () -> Unit,
 ) {
     val labels = LocalAppLabels.current
     val colors = FleetOpsThemeTokens.colors
@@ -89,7 +88,7 @@ fun JobsScreen(
     val filteredTickets = remember(tickets, selectedTab, searchQuery, categoryFilter, priorityFilter, oemFilter) {
         tickets.filter { t ->
             val matchesTab = when (selectedTab) {
-                0 -> t.status in listOf("ASSIGNED", "ACCEPTED", "TRAVELLING", "ARRIVED", "PAUSED") && !t.selfAssignable
+                0 -> t.status in listOf("ASSIGNED", "ACCEPTED", "TRAVELLING", "ARRIVED", "PAUSED", "DIAGNOSIS", "IN_PROGRESS", "REPAIR_RESUMED", "SPARE_RECEIVED", "PENDING_SPARES") && !t.selfAssignable
                 1 -> t.selfAssignable || t.assignedTechId.isBlank()
                 2 -> t.status in listOf("DIAGNOSIS", "IN_PROGRESS", "REPAIR_RESUMED", "SPARE_RECEIVED")
                 3 -> t.status == "PENDING_SPARES"
@@ -229,8 +228,6 @@ fun JobsScreen(
                     FleetOpsEmptyState(
                         title = "No cases in ${tabTitles.getOrElse(selectedTab) { "this view" }}",
                         description = if (tickets.isEmpty()) labels.emptyHint else "Adjust filters or search criteria to see other tickets.",
-                        actionLabel = if (tickets.isEmpty()) "Load Local [DEMO] Cases" else null,
-                        onAction = if (tickets.isEmpty()) onLoadDemo else null,
                     )
                 }
             }
@@ -241,7 +238,7 @@ fun JobsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(filteredTickets, key = { it.ticketId }) { ticket ->
-                    val distText = latestPing?.let {
+                    val distText = latestPing?.takeIf { ticket.centreId.isNotBlank() }?.let {
                         GeoMath.formatDistance(
                             GeoMath.distanceMeters(it.latitude, it.longitude, ticket.centreLat, ticket.centreLng)
                         )

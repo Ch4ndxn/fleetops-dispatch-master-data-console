@@ -48,7 +48,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "fleetops_technician_db"
                 )
-                    .fallbackToDestructiveMigration(true)
+                    .addCallback(LegacyPreviewCleanup)
                     .build()
                     .also { INSTANCE = it }
             }

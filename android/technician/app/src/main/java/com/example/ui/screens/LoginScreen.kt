@@ -89,7 +89,6 @@ fun LoginScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onRefreshDirectory: () -> Unit,
     onSignIn: (TechnicianOption?, Boolean) -> Unit,
-    onEnterOfflineMode: (TechnicianOption?) -> Unit,
 ) {
     var selectedCity by remember(technicians) { mutableStateOf<String?>(null) }
     var citySearchText by remember { mutableStateOf("") }
@@ -181,7 +180,7 @@ fun LoginScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StatusPill(
-                            text = if (isSupabaseConfigured) "SUPABASE READY" else "OFFLINE BUILD",
+                            text = if (isSupabaseConfigured) "SUPABASE CONFIGURED" else "SETUP REQUIRED",
                             backgroundColor = if (isSupabaseConfigured) Emerald500.copy(alpha = 0.22f) else colors.warning.copy(alpha = 0.24f),
                             contentColor = Color.White,
                             dotColor = if (isSupabaseConfigured) Emerald500 else colors.warning,
@@ -304,7 +303,7 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (language == AppLanguage.HINDI) "शहर और तकनीशियन चुनें" else "Technician Sign In · Read-only preview",
+                                text = if (language == AppLanguage.HINDI) "शहर और तकनीशियन चुनें" else "Technician Sign In · Live dispatch",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             IconButton(
@@ -487,13 +486,6 @@ fun LoginScreen(
                                                             style = MaterialTheme.typography.titleSmall,
                                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                         )
-                                                        if (tech.isLocalDemo) {
-                                                            StatusPill(
-                                                                text = "DEMO",
-                                                                backgroundColor = colors.warningContainer,
-                                                                contentColor = colors.onWarningContainer,
-                                                            )
-                                                        }
                                                     }
                                                     Text(
                                                         text = listOfNotNull(
@@ -546,9 +538,6 @@ fun LoginScreen(
                                             color = colors.onSuccessContainer.copy(alpha = 0.85f),
                                         )
                                     }
-                                    if (tech.isLocalDemo) {
-                                        StatusPill("LOCAL PREVIEW", colors.warningContainer, colors.onWarningContainer)
-                                    }
                                 }
                             }
                         }
@@ -589,19 +578,6 @@ fun LoginScreen(
                             }
                         }
 
-                        OutlinedButton(
-                            onClick = { onEnterOfflineMode(selectedTech) },
-                            enabled = selectedCity != null && selectedTech != null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("login_offline_mode_button"),
-                        ) {
-                            Text(
-                                text = if (selectedTech != null) "${stringResource(R.string.login_offline_mode)} (${selectedTech!!.fullName.substringBefore(" ")})"
-                                else stringResource(R.string.login_offline_mode)
-                            )
-                        }
                     }
                 }
 

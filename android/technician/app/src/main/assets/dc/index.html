@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+html,body,#map{margin:0;height:100%;background:#e6eef4;font:14px system-ui,sans-serif}
+.badge{display:grid;place-items:center;box-sizing:border-box;border-radius:50%;background:#c14b16;color:white;border:2px solid white;box-shadow:0 1px 5px #20365a66;font:bold 14px system-ui}
+.mine{background:#1555ad}
+.leaflet-tooltip{font:bold 12px system-ui;border:0;border-radius:5px}
+#notice{position:absolute;bottom:4px;left:6px;z-index:800;background:white;font-size:11px;padding:3px;border-radius:4px}
+.leaflet-control-attribution{font-size:10px}
+</style></head>
+<body><div id="map"></div><span hidden id="notice">Street tiles unavailable</span>
+<script src="leaflet.js"></script><script src="dc.js"></script></body></html>

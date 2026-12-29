@@ -169,7 +169,7 @@ fun HomeScreen(
         fgPermissionsLauncher.launch(perms)
     }
 
-    val assignedCount = tickets.count { !it.selfAssignable && it.status in listOf("ASSIGNED", "ACCEPTED", "TRAVELLING", "ARRIVED", "PAUSED") }
+    val assignedCount = tickets.count { !it.selfAssignable && it.status in listOf("ASSIGNED", "ACCEPTED", "TRAVELLING", "ARRIVED", "PAUSED", "DIAGNOSIS", "IN_PROGRESS", "REPAIR_RESUMED", "SPARE_RECEIVED", "PENDING_SPARES") }
     val nearbyCount = tickets.count { it.selfAssignable || it.assignedTechId.isBlank() }
     val inProgressCount = tickets.count { it.status in listOf("DIAGNOSIS", "IN_PROGRESS", "REPAIR_RESUMED", "SPARE_RECEIVED") }
     val pendingSpareCount = tickets.count { it.status == "PENDING_SPARES" }

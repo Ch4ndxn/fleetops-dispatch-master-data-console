@@ -88,7 +88,7 @@ fun labelsFor(lang: AppLanguage): LocalizedLabels = when (lang) {
         online = "Online",
         offline = "Offline",
         syncing = "Syncing",
-        emptyHint = "Connect Supabase in Secrets or load local sandbox records from Diagnostics.",
+        emptyHint = "No matching records. Refresh dispatch to check for updates.",
         consumeSpare = "Consume Spare",
     )
     AppLanguage.HINDI -> LocalizedLabels(
@@ -129,7 +129,7 @@ fun labelsFor(lang: AppLanguage): LocalizedLabels = when (lang) {
         online = "ऑनलाइन",
         offline = "ऑफ़लाइन",
         syncing = "सिंक जारी",
-        emptyHint = "लाइव डेटा के लिए Secrets में Supabase जोड़ें या डायग्नोस्टिक्स से लोकल सैंडबॉक्स लोड करें।",
+        emptyHint = "कोई रिकॉर्ड नहीं मिला। डेटा रीफ़्रेश करें।",
         consumeSpare = "स्पेयर उपयोग करें",
     )
 }

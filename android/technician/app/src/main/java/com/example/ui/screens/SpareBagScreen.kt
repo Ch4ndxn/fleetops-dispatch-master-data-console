@@ -53,7 +53,6 @@ fun SpareBagScreen(
     onConsumeSpare: (sku: String, qty: Int, ticketId: String, vehicleRegNo: String, centreName: String, remarks: String) -> Unit,
     onOpenRequisitions: () -> Unit,
     onOpenTransfers: () -> Unit,
-    onLoadDemo: () -> Unit,
 ) {
     val labels = LocalAppLabels.current
     val colors = FleetOpsThemeTokens.colors
@@ -188,9 +187,7 @@ fun SpareBagScreen(
                 item {
                     FleetOpsEmptyState(
                         title = "Virtual Spare Bag is Empty",
-                        description = labels.emptyHint,
-                        actionLabel = if (items.isEmpty()) "Load Local [DEMO] Spares" else null,
-                        onAction = if (items.isEmpty()) onLoadDemo else null,
+                        description = "No inventory has been added on this device.",
                     )
                 }
             }

@@ -101,7 +101,7 @@ fun ProfileScreen(
                             if (session.isOfflineSandbox) {
                                 StatusPill("OFFLINE FIELD MODE", colors.warningContainer, colors.onWarningContainer)
                             } else {
-                                StatusPill("VERIFIED TECHNICIAN", colors.successContainer, colors.onSuccessContainer)
+                                StatusPill("DISPATCH DIRECTORY", colors.successContainer, colors.onSuccessContainer)
                             }
                         }
                     }

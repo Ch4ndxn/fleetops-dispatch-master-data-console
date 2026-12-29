@@ -8,7 +8,7 @@ object FleetOpsRoutes {
     const val PROFILE = "profile"
 
     const val TICKET_DETAIL = "ticket_detail/{ticketId}"
-    fun ticketDetail(ticketId: String): String = "ticket_detail/$ticketId"
+    fun ticketDetail(ticketId: String): String = "ticket_detail/${android.net.Uri.encode(ticketId)}"
 
     const val NOTIFICATIONS = "notifications"
     const val ATTENDANCE = "attendance"

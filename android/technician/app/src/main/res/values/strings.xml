@@ -12,8 +12,7 @@
     <string name="login_password_hint">Password</string>
     <string name="login_remember_me">Keep me signed in</string>
     <string name="login_sign_in">Sign In to FleetOps</string>
-    <string name="login_offline_mode">Open Offline Field Mode</string>
-    <string name="login_backend_missing">Supabase keys not configured in Secrets. You can run full device diagnostics, GPS tracking, and offline workflows now.</string>
+    <string name="login_backend_missing">This build is missing its Supabase connection. Install the configured FleetOps APK to sign in.</string>
 
     <string name="shift_start">Start Shift</string>
     <string name="shift_end">End Shift</string>

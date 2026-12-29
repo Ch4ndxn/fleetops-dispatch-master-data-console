@@ -151,7 +151,6 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
                 onLanguageChange = vm::setLanguage,
                 onRefreshDirectory = vm::refreshTechnicianDirectory,
                 onSignIn = vm::signIn,
-                onEnterOfflineMode = vm::enterOfflineFieldMode,
             )
             return@CompositionLocalProvider
         }
@@ -271,7 +270,6 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
                                 onAcceptNearby = { ticket ->
                                     vm.updateTicketStatus(ticket, "ACCEPTED", "Self-accepted nearby case")
                                 },
-                                onLoadDemo = vm::loadDemoSandbox,
                             )
                         }
 
@@ -300,14 +298,13 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
 
                         composable(FleetOpsRoutes.MAP) {
                             MapScreen(
-                                centres = centres,
                                 tickets = tickets,
-                                routeStops = routeStops,
-                                spareItems = spareItems,
                                 latestPing = latestPing,
                                 radiusKm = nearbyRadiusKm,
                                 onRadiusChange = vm::setNearbyRadiusKm,
-                                onViewTickets = { navigateTab(FleetOpsRoutes.JOBS) },
+                                syncState = syncState,
+                                onRefresh = vm::syncNow,
+                                onOpenTicket = { id -> navController.navigate(FleetOpsRoutes.ticketDetail(id)) },
                                 onOpenWebConsole = { navController.navigate(FleetOpsRoutes.WEB_CONSOLE) },
                             )
                         }
@@ -319,7 +316,6 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
                                 onConsumeSpare = vm::consumeSpare,
                                 onOpenRequisitions = { navController.navigate(FleetOpsRoutes.REQUISITIONS) },
                                 onOpenTransfers = { navController.navigate(FleetOpsRoutes.STOCK_TRANSFERS) },
-                                onLoadDemo = vm::loadDemoSandbox,
                             )
                         }
 
@@ -415,8 +411,6 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
                                 lastSyncMs = syncState.lastSyncMs,
                                 onBack = { navController.popBackStack() },
                                 onRefresh = vm::refreshTelemetry,
-                                onLoadDemo = vm::loadDemoSandbox,
-                                onClearDemo = vm::clearDemoSandbox,
                             )
                         }
 

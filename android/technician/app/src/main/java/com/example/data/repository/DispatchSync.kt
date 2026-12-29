@@ -60,8 +60,10 @@ internal class DispatchSync(private val db: AppDatabase, private val sessions: S
         val tickets = data.mapNotNull { item ->
             val center = centers[item.field("center_name").lowercase()]
             val unassigned = item.isNull("assigned_technician_id")
-            if (unassigned && (center == null || session.city.isBlank() ||
-                !center.field("city").equals(session.city,true) || item.field("status").equals("Paused",true))) return@mapNotNull null
+            val siteCity = center?.field("city").orEmpty().ifBlank { item.field("location") }
+            val local = siteCity.equals(session.city, true) ||
+                (siteCity.equals("Delhi NCR", true) && session.city.lowercase() in setOf("delhi","faridabad","noida","gurugram","ghaziabad"))
+            if (unassigned && (session.city.isBlank() || !local)) return@mapNotNull null
             val created = time(item.field("created_at"))
             val status = when (item.field("status").lowercase()) {
                 "closed","resolved" -> return@mapNotNull null
@@ -78,7 +80,7 @@ internal class DispatchSync(private val db: AppDatabase, private val sessions: S
                 priority=item.field("priority").uppercase(),createdAtMs=created,slaDeadlineMs=0L,
                 requiredSpare=item.field("affected_spare"),assignedTechId=if(unassigned) "" else session.employeeId,
                 assignedTechName=if(unassigned) "Unassigned" else session.fullName,
-                status=if(unassigned) "OPEN" else status,selfAssignable=unassigned,updatedAtMs=time(item.field("updated_at")))
+                status=if(unassigned && status != "PAUSED") "OPEN" else status,selfAssignable=unassigned,updatedAtMs=time(item.field("updated_at")))
         }
         val needed = tickets.map { it.centreId }.toSet()
         val sites = centers.values.filter { it.field("id") in needed || it.field("city").equals(session.city,true) }.map {

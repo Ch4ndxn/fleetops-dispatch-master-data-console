@@ -25,7 +25,7 @@ jobs:
           java-version: '21'
           cache: gradle
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
-      - name: Build offline preview
+      - name: Build unconfigured CI test APK
         run: |
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache

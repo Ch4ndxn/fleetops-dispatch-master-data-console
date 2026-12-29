@@ -96,7 +96,9 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
     val tickets: StateFlow<List<TicketEntity>> = db.ticketDao().observeAllTickets()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val latestPing: StateFlow<GpsPingEntity?> = db.gpsDao().observeLatestPing()
+    val latestPing: StateFlow<GpsPingEntity?> = combine(db.gpsDao().observeLatestPing(), _session) { ping, user ->
+        ping?.takeIf { user != null && (it.technicianId == "LOCAL:${user.employeeId}" || it.technicianId == user.employeeId) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val recentPings: StateFlow<List<GpsPingEntity>> = db.gpsDao().observeRecentPings()
@@ -167,7 +169,11 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTechnicianDirectory() {
         viewModelScope.launch {
             _directoryLoading.value = true
+            _authError.value = null
             _technicianDirectory.value = repo.fetchTechnicianDirectory()
+            if (_technicianDirectory.value.isEmpty() && repo.isSupabaseConfigured) {
+                _authError.value = "No active technicians returned. Check connectivity and tap refresh."
+            }
             _directoryLoading.value = false
         }
     }
@@ -206,13 +212,6 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
             }
             _authLoading.value = false
         }
-    }
-
-    fun enterOfflineFieldMode(selectedTech: com.example.data.repository.TechnicianOption?) {
-        val sess = repo.startOfflineFieldMode(selectedTech?.fullName.orEmpty(), selectedTech)
-        _session.value = sess
-        _authError.value = null
-        _toastMessage.tryEmit("Offline Field Mode active as ${sess.fullName}.")
     }
 
     fun logout(context: Context) {
@@ -283,7 +282,7 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
         val techId = _session.value?.employeeId?.ifBlank { _session.value?.userId ?: "TECH" } ?: "TECH"
         viewModelScope.launch {
             if (_session.value?.isOfflineSandbox != true) {
-                _toastMessage.tryEmit("Preview only. Update this ticket in the dispatch console.")
+                _toastMessage.tryEmit("Read-only access. Update this ticket in the dispatch console.")
                 return@launch
             }
             repo.transitionTicketStatus(ticket, nextStatus, techId, note, diagnosis, rootCause, repairAction, requiredSpare, remarks)
@@ -383,18 +382,4 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadDemoSandbox() {
-        val techId = _session.value?.employeeId?.ifBlank { "LOCAL-TECH" } ?: "LOCAL-TECH"
-        viewModelScope.launch {
-            repo.loadDemoSandbox(techId)
-            _toastMessage.tryEmit("Loaded clearly badged [DEMO] local records for offline preview.")
-        }
-    }
-
-    fun clearDemoSandbox() {
-        viewModelScope.launch {
-            repo.clearDemoSandbox()
-            _toastMessage.tryEmit("Cleared all local [DEMO] sandbox records.")
-        }
-    }
 }

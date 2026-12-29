@@ -9,7 +9,6 @@ import com.example.core.DeviceTelemetrySnapshot
 import com.example.data.local.AppDatabase
 import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.JobCardDraftEntity
-import com.example.data.local.LocalSandboxSeeder
 import com.example.data.local.RemoteConfigEntity
 import com.example.data.local.SpareConsumptionResult
 import com.example.data.local.SpareRequisitionEntity
@@ -58,7 +57,6 @@ data class TechnicianOption(
     val reportingManager: String = "",
     val specialization: String = "EV Field Technician",
     val avatarUrl: String = "",
-    val isLocalDemo: Boolean = false,
 )
 
 class FleetOpsRepository(
@@ -78,73 +76,10 @@ class FleetOpsRepository(
     val isSupabaseConfigured: Boolean
         get() = SupabaseClientProvider.isConfigured
 
-    private val localPreviewTechnicians = listOf(
-        TechnicianOption(
-            technicianId = "LOCAL-TECH-01",
-            employeeId = "FO-DEMO-101",
-            fullName = "Chandan Kumar",
-            city = "Bengaluru",
-            region = "South",
-            oem = "Euler / Altigreen",
-            vendor = "ZenFleet Ops",
-            reportingManager = "Local Preview",
-            specialization = "HV Diagnostics & Breakdown",
-            isLocalDemo = true,
-        ),
-        TechnicianOption(
-            technicianId = "LOCAL-TECH-02",
-            employeeId = "FO-DEMO-102",
-            fullName = "Ravi Sharma",
-            city = "Delhi NCR",
-            region = "North",
-            oem = "Hero / Zypp",
-            vendor = "ZenFleet Ops",
-            reportingManager = "Local Preview",
-            specialization = "2W EV Maintenance",
-            isLocalDemo = true,
-        ),
-        TechnicianOption(
-            technicianId = "LOCAL-TECH-03",
-            employeeId = "FO-DEMO-103",
-            fullName = "Amit Verma",
-            city = "Mumbai",
-            region = "West",
-            oem = "Mahindra / Altigreen",
-            vendor = "ZenFleet Ops",
-            reportingManager = "Local Preview",
-            specialization = "3W Cargo EV Specialist",
-            isLocalDemo = true,
-        ),
-        TechnicianOption(
-            technicianId = "LOCAL-TECH-04",
-            employeeId = "FO-DEMO-104",
-            fullName = "Sandeep Reddy",
-            city = "Hyderabad",
-            region = "South",
-            oem = "Euler",
-            vendor = "ZenFleet Ops",
-            reportingManager = "Local Preview",
-            specialization = "Battery & Charging Systems",
-            isLocalDemo = true,
-        ),
-        TechnicianOption(
-            technicianId = "LOCAL-TECH-05",
-            employeeId = "FO-DEMO-105",
-            fullName = "Imran Khan",
-            city = "Pune",
-            region = "West",
-            oem = "Ather / Hero",
-            vendor = "ZenFleet Ops",
-            reportingManager = "Local Preview",
-            specialization = "Preventive Maintenance",
-            isLocalDemo = true,
-        ),
-    )
-
     suspend fun fetchTechnicianDirectory(): List<TechnicianOption> = withContext(Dispatchers.IO) {
         val api = SupabaseClientProvider.getApi()
         if (api == null) {
-            return@withContext localPreviewTechnicians
+            return@withContext emptyList()
         }
         runCatching {
             val key = SupabaseClientProvider.supabaseAnonKey
@@ -165,7 +100,6 @@ class FleetOpsRepository(
                         reportingManager = dto.reportingManager.orEmpty(),
                         specialization = dto.specialization ?: "EV Field Technician",
                         avatarUrl = dto.avatarUrl.orEmpty(),
-                        isLocalDemo = false,
                     )
                 }
             }
@@ -219,41 +153,12 @@ class FleetOpsRepository(
                 isOfflineSandbox = false,
             )
             dispatch.clear()
-            database.ticketDao().clearDemo()
-            database.centreDao().clearDemo()
             sessionStore.saveSession(session, remember)
             refreshRemoteConfig()
             AuthResult.Success(session)
         }.getOrElse { err ->
             AuthResult.Error(err.message ?: "Network error while signing in.")
         }
-    }
-
-    fun startOfflineFieldMode(
-        employeeLabel: String,
-        selectedTechnician: TechnicianOption? = null,
-    ): TechnicianSession {
-        val label = selectedTechnician?.fullName
-            ?: employeeLabel.trim().ifBlank { "Offline Technician" }
-        val session = TechnicianSession(
-            userId = selectedTechnician?.technicianId ?: "LOCAL-${sessionStore.getOrCreateDeviceId()}",
-            accessToken = "",
-            refreshToken = "",
-            expiresAtMs = 0L,
-            employeeId = selectedTechnician?.employeeId ?: "LOCAL-MODE",
-            fullName = label,
-            email = selectedTechnician?.email.orEmpty(),
-            phone = selectedTechnician?.phone.orEmpty(),
-            city = selectedTechnician?.city?.ifBlank { "Local Device" } ?: "Local Device",
-            region = selectedTechnician?.region?.ifBlank { "Offline Mode" } ?: "Offline Mode",
-            oem = selectedTechnician?.oem?.ifBlank { "All EV OEMs" } ?: "All EV OEMs",
-            vendor = selectedTechnician?.vendor?.ifBlank { "Field Ops" } ?: "Field Ops",
-            reportingManager = selectedTechnician?.reportingManager?.ifBlank { "Unlinked (Connect Supabase)" } ?: "Unlinked (Connect Supabase)",
-            specialization = selectedTechnician?.specialization?.ifBlank { "EV Diagnostics & Field Repair" } ?: "EV Diagnostics & Field Repair",
-            isOfflineSandbox = true,
-        )
-        sessionStore.saveSession(session, remember = true)
-        return session
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
@@ -499,14 +404,6 @@ class FleetOpsRepository(
                 )
             )
         }
-    }
-
-    suspend fun loadDemoSandbox(techId: String) = withContext(Dispatchers.IO) {
-        LocalSandboxSeeder.seedDemoRecords(database, techId)
-    }
-
-    suspend fun clearDemoSandbox() = withContext(Dispatchers.IO) {
-        LocalSandboxSeeder.clearAllDemoRecords(database)
     }
 
     /**

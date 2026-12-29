@@ -57,8 +57,6 @@ fun DiagnosticsScreen(
     lastSyncMs: Long,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onLoadDemo: () -> Unit,
-    onClearDemo: () -> Unit,
 ) {
     val colors = FleetOpsThemeTokens.colors
     Scaffold(topBar = { FleetOpsSubTopBar("Device Diagnostics", onBack) }) { inner ->
@@ -120,22 +118,6 @@ fun DiagnosticsScreen(
                         InfoMetricRow("Geofence Radius / Dwell", "${remoteConfig.geofenceRadiusMeters.toInt()}m / ${remoteConfig.minDwellMinutes} min", mono = true)
                         InfoMetricRow("Low Battery Thresholds", "${remoteConfig.lowBatteryThresholdsCsv}%", mono = true)
                         InfoMetricRow("Self Assignment", if (remoteConfig.allowSelfAssignment) "ALLOWED" else "DISABLED")
-                    }
-                }
-            }
-            item {
-                Surface(shape = MaterialTheme.shapes.large, color = colors.warningContainer.copy(alpha = 0.6f), border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.4f))) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Offline Sandbox Controls (Local Only)", style = MaterialTheme.typography.titleSmall)
-                        Text("Load clearly badged [DEMO] local records to preview all KPI cards, map markers, spare bag deductions, and route screens without touching production Supabase.", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(onClick = onLoadDemo, modifier = Modifier.weight(1f).testTag("diagnostics_load_demo")) {
-                                Text("Load [DEMO]")
-                            }
-                            OutlinedButton(onClick = onClearDemo, modifier = Modifier.weight(1f).testTag("diagnostics_clear_demo")) {
-                                Text("Clear [DEMO]")
-                            }
-                        }
                     }
                 }
             }

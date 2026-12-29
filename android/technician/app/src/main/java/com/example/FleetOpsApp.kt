@@ -21,6 +21,11 @@ class FleetOpsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        val store = container.sessionStore
+        if (store.loadSession()?.isOfflineSandbox == true) {
+            store.setShiftActive(false)
+            store.clearSession()
+        }
         GpsTrackingService.createNotificationChannels(this)
     }
 }
