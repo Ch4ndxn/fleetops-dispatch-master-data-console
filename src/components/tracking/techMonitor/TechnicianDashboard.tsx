@@ -6,6 +6,7 @@ import { localDate } from '../../../lib/date';
 import { Technician, Ticket } from '../../../types';
 import { TechMap } from './TechMap';
 import { LatestLocation } from './useLatestLocations';
+import { ScorecardTab } from './ScorecardTab';
 import {
   FRESHNESS_STYLE, GEOFENCE_RADIUS_M, HistoryPoint, classifyFreshness, normEid, describeFreshness,
   formatAgo, formatDateTime, formatDistance, haversineM, summariseRoute,
@@ -13,11 +14,11 @@ import {
 
 export type DashTab =
   | 'Overview' | 'Live Location' | 'Route History' | 'Visit Logs' | 'Attendance'
-  | 'Assigned Cases' | 'Completed Jobs' | 'Spare Bag' | 'Device Health' | 'Performance';
+  | 'Assigned Cases' | 'Completed Jobs' | 'Spare Bag' | 'Device Health' | 'Performance' | 'Scorecard';
 
 const TABS: DashTab[] = [
   'Overview', 'Live Location', 'Route History', 'Visit Logs', 'Attendance',
-  'Assigned Cases', 'Completed Jobs', 'Spare Bag', 'Device Health', 'Performance',
+  'Assigned Cases', 'Completed Jobs', 'Spare Bag', 'Device Health', 'Performance', 'Scorecard',
 ];
 
 const DONE = new Set(['Resolved', 'Closed']);
@@ -462,6 +463,9 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           </p>
         </div>
       )}
+
+      {/* ── Scorecard ── */}
+      {tab === 'Scorecard' && <ScorecardTab tech={tech} techIds={techIds ?? [tech.id]} gpsVisits={visits} />}
     </div>
   );
 };
