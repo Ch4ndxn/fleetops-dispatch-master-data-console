@@ -11,7 +11,12 @@ import './index.css';
 // Tech tracking page: https://your-app.com/#/track
 //                     https://your-app.com/#/track?eid=EMP001
 
-if (window.location.hash.startsWith('#/track')) {
+if (window.location.hash.startsWith('#/app')) {
+  // Android app download page: https://your-app.com/#/app
+  import('./components/app/AppDownloadPage').then(({ AppDownloadPage }) => {
+    createRoot(document.getElementById('root')!).render(<AppDownloadPage />);
+  });
+} else if (window.location.hash.startsWith('#/track')) {
   import('./components/tracking/TechTrackerPage').then(({ TechTrackerPage }) => {
     createRoot(document.getElementById('root')!).render(<TechTrackerPage />);
   });

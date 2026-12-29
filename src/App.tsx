@@ -40,7 +40,8 @@ import {
   Route,
   BrainCircuit,
   BookUser,
-  Crosshair
+  Crosshair,
+  Smartphone
 } from 'lucide-react';
 
 
@@ -110,6 +111,7 @@ const SmartRoutePlannerPage = lazyPage(() => import('./components/smartrouter/Sm
 const VroomRosterPage = lazyPage(() => import('./components/vroomroster/VroomRosterPage').then(m => ({ default: m.VroomRosterPage })));
 const ClusterRoutesPage = lazyPage(() => import('./components/clusterroutes/ClusterRoutesPage').then(m => ({ default: m.ClusterRoutesPage })));
 const TechnicianTrackingPage = lazyPage(() => import('./components/tracking/techMonitor/TechnicianTrackingPage').then(m => ({ default: m.TechnicianTrackingPage })));
+const AppDownloadPage = lazyPage(() => import('./components/app/AppDownloadPage').then(m => ({ default: m.AppDownloadPage })));
 const DcPocPage = lazyPage(() => import('./components/dcpoc/DcPocPage').then(m => ({ default: m.DcPocPage })));
 
 type NavTab =
@@ -139,6 +141,7 @@ type NavTab =
   | 'CLUSTER ROUTES'
   | 'VISIT LOG'
   | 'TECH TRACKING'
+  | 'APP DOWNLOAD'
   | 'DC POC';
 
 interface NavItem {
@@ -177,6 +180,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'CLUSTER ROUTES',     label: 'Cluster Routes',    icon: Waypoints },
       { id: 'LIVE TRACKING',      label: 'Live Tracking',     icon: Radio },
       { id: 'TECH TRACKING',      label: 'Technician Tracking', icon: Crosshair },
+      { id: 'APP DOWNLOAD',       label: 'Technician App',    icon: Smartphone },
       { id: 'VISIT LOG',          label: 'Visit Log',         icon: CheckSquare },
       { id: 'HEX ZONE MAP',       label: 'Hex Zone Map',      icon: Hexagon },
     ],
@@ -406,6 +410,10 @@ export default function App() {
 
           {activeTab === 'LIVE TRACKING' && (
             <LiveTrackingPage />
+          )}
+
+          {activeTab === 'APP DOWNLOAD' && (
+            <AppDownloadPage embedded />
           )}
 
           {activeTab === 'TECH TRACKING' && (

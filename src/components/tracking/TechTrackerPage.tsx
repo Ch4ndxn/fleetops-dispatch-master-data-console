@@ -526,6 +526,15 @@ export const TechTrackerPage: React.FC = () => {
         )}
       </div>
 
+      {/* ── Native Android app prompt (browser on Android only; hidden inside the app WebView) ── */}
+      {/Android/i.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent) && !isInstalled && (
+        <a href="#/app" onClick={() => window.location.reload()}
+           className="block bg-blue-900/70 border-b border-blue-700 px-4 py-2.5">
+          <p className="text-xs font-semibold text-blue-200">Get the FleetOps Android app</p>
+          <p className="text-[10px] text-blue-400">Best option for GPS that keeps running in the background — tap to install</p>
+        </a>
+      )}
+
       {/* ── PWA Install Banner ── */}
       {!isInstalled && installPrompt && (
         <div className="bg-emerald-900/80 border-b border-emerald-700 px-4 py-2.5 flex items-center gap-3">

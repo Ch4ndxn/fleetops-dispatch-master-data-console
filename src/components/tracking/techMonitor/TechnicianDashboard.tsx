@@ -204,7 +204,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      <div className="flex flex-wrap gap-x-1 border-b border-slate-200">
         {TABS.map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px ${
