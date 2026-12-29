@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">FleetOps Tech</string>
+    <string name="app_full_name">फ्लीटऑप्स तकनीशियन</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_jobs">जॉब्स</string>
+    <string name="nav_map">मैप</string>
+    <string name="nav_spare_bag">स्पेयर बैग</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+
+    <string name="login_subtitle">पैन इंडिया ईवी फ़ील्ड सर्विस</string>
+    <string name="login_employee_hint">कर्मचारी आईडी / ईमेल या मोबाइल</string>
+    <string name="login_password_hint">पासवर्ड</string>
+    <string name="login_remember_me">लॉग इन रखें</string>
+    <string name="login_sign_in">साइन इन करें</string>
+    <string name="login_offline_mode">ऑफ़लाइन फ़ील्ड मोड खोलें</string>
+    <string name="login_backend_missing">सीक्रेट्स में Supabase कुंजियाँ सेट नहीं हैं। आप अभी डिवाइस डायग्नोस्टिक्स, GPS ट्रैकिंग और ऑफ़लाइन कार्य कर सकते हैं।</string>
+
+    <string name="shift_start">शिफ़्ट शुरू करें</string>
+    <string name="shift_end">शिफ़्ट समाप्त करें</string>
+    <string name="status_on_duty">ड्यूटी पर</string>
+    <string name="status_off_duty">ऑफ़ ड्यूटी</string>
+    <string name="status_online">ऑनलाइन</string>
+    <string name="status_offline">ऑफ़लाइन</string>
+    <string name="status_syncing">सिंक हो रहा है</string>
+
+    <string name="notification_channel_tracking">सक्रिय शिफ़्ट GPS ट्रैकिंग</string>
+    <string name="notification_channel_tracking_desc">अधिकृत कार्य शिफ़्ट के दौरान लोकेशन और टेलीमेट्री ट्रैकिंग दिखाता है।</string>
+    <string name="notification_channel_alerts">फ़ील्ड अलर्ट और कम बैटरी</string>
+    <string name="notification_tracking_title">FleetOps शिफ़्ट सक्रिय</string>
+    <string name="notification_tracking_body">अधिकृत शिफ़्ट के लिए GPS और डिवाइस टेलीमेट्री सिंक हो रही है।</string>
+    <string name="action_end_shift">शिफ़्ट समाप्त करें</string>
+
+    <string name="disclosure_location_title">शिफ़्ट लोकेशन और टेलीमेट्री सूचना</string>
+    <string name="disclosure_location_body">आपकी अधिकृत शिफ़्ट के दौरान FleetOps स्वचालित सेंटर उपस्थिति, नज़दीकी ब्रेकडाउन डिस्पैच और सुरक्षा निगरानी के लिए GPS लोकेशन, बैटरी प्रतिशत, चार्जिंग और नेटवर्क स्थिति एकत्र करता है। शिफ़्ट समाप्त होते ही ट्रैकिंग बंद हो जाती है।</string>
+</resources>

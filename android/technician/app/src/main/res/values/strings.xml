@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">FleetOps Tech</string>
+    <string name="app_full_name">FleetOps Technician</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_spare_bag">Spare Bag</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="login_subtitle">PAN India EV Field Service</string>
+    <string name="login_employee_hint">Employee ID / Email or Mobile</string>
+    <string name="login_password_hint">Password</string>
+    <string name="login_remember_me">Keep me signed in</string>
+    <string name="login_sign_in">Sign In to FleetOps</string>
+    <string name="login_offline_mode">Open Offline Field Mode</string>
+    <string name="login_backend_missing">Supabase keys not configured in Secrets. You can run full device diagnostics, GPS tracking, and offline workflows now.</string>
+
+    <string name="shift_start">Start Shift</string>
+    <string name="shift_end">End Shift</string>
+    <string name="status_on_duty">ON DUTY</string>
+    <string name="status_off_duty">OFF DUTY</string>
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_syncing">Syncing</string>
+
+    <string name="notification_channel_tracking">Active Shift GPS Tracking</string>
+    <string name="notification_channel_tracking_desc">Shows persistent location &amp; telemetry tracking during authorized working shifts.</string>
+    <string name="notification_channel_alerts">Field Alerts &amp; Low Battery</string>
+    <string name="notification_tracking_title">FleetOps Shift Active</string>
+    <string name="notification_tracking_body">Tracking GPS &amp; device telemetry for authorized shift.</string>
+    <string name="action_end_shift">End Shift</string>
+
+    <string name="disclosure_location_title">Shift Location &amp; Telemetry Notice</string>
+    <string name="disclosure_location_body">During your authorized shift, FleetOps Technician collects background GPS location, phone battery percentage, charging status, and network status to sync automatic centre attendance, nearby breakdown dispatch, and technician safety monitoring. Tracking stops when you end your shift.</string>
+</resources>
