@@ -37,7 +37,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
       setRows(next);
       setMessage(offline?'Cannot refresh private shifts. Retrying…':
         codes.length!==Object.keys(next).length?'A shift is waiting for an update, ended or expired.':'');
-      timer=window.setTimeout(poll,15000);
+      timer=window.setTimeout(poll,5000);
     };
     void poll();
     return ()=>{cancelled=true;window.clearTimeout(timer);};
@@ -70,7 +70,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     {codes.map((code,i)=>{
       const row=rows[code];
       return <div className="flex gap-3 items-center text-sm" key={code}>
-        <span className="grow">{row ? row.employee_id+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() : 'Shift '+(i+1)+' · No current reading'}</span>
+        <span className="grow">{row ? row.employee_id+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() + (row.fix_at ? ' · GPS ' + Math.max(0, Math.floor((Date.now()-Date.parse(row.fix_at))/1000)) + 's ago' : ' · Waiting for GPS') : 'Shift '+(i+1)+' · No current reading'}</span>
         <button className="underline" onClick={()=>setCodes(c=>c.filter(x=>x!==code))}>Remove</button>
       </div>;
     })}

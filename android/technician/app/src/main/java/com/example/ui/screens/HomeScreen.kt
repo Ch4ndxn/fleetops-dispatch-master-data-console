@@ -116,8 +116,6 @@ fun HomeScreen(
     routeStops: List<RouteStopEntity>,
     spareItems: List<SpareBagItemEntity>,
     unreadNotifications: Int,
-    isDisclosureAccepted: Boolean,
-    onAcceptDisclosure: () -> Unit,
     onStartShift: () -> Unit,
     onEndShift: () -> Unit,
     onOpenJobsFiltered: (Int) -> Unit,
@@ -142,21 +140,19 @@ fun HomeScreen(
         }
     }
 
-    var showDisclosureDialog by remember { mutableStateOf(false) }
-
     val fgPermissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         val locGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (locGranted) {
-            onStartShift()
-        }
+        if (locGranted) onStartShift()
+        else android.widget.Toast.makeText(context, "Allow location in Android settings to start a shift.", android.widget.Toast.LENGTH_LONG).show()
     }
 
-    fun triggerStartShift(acceptedNow: Boolean = false) {
-        if (!acceptedNow && !isDisclosureAccepted) {
-            showDisclosureDialog = true
+    fun triggerStartShift() {
+        if (listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                .any { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }) {
+            onStartShift()
             return
         }
         val perms = buildList {
@@ -180,24 +176,6 @@ fun HomeScreen(
     val lowStockCount = spareItems.count { it.availableQty <= it.minStockLevel }
     val completedStops = routeStops.count { it.completed }
     val routeProgress = if (routeStops.isNotEmpty()) completedStops.toFloat() / routeStops.size else 0f
-
-    if (showDisclosureDialog) {
-        AlertDialog(
-            onDismissRequest = { showDisclosureDialog = false },
-            title = { Text(stringResource(R.string.disclosure_location_title)) },
-            text = { Text(stringResource(R.string.disclosure_location_body)) },
-            confirmButton = {
-                Button(onClick = {
-                    showDisclosureDialog = false
-                    onAcceptDisclosure()
-                    triggerStartShift(acceptedNow = true)
-                }) { Text("Agree & Start Shift") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisclosureDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
 
     LazyColumn(
         modifier = Modifier
@@ -314,6 +292,11 @@ fun HomeScreen(
                             }
                         }
                     }
+
+                    if (!isShiftActive) Text(
+                        stringResource(R.string.disclosure_location_body),
+                        color = Color.White, style = MaterialTheme.typography.bodySmall
+                    )
 
                     // Live Telemetry Strip
                     Row(

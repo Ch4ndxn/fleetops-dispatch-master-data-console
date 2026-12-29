@@ -30,5 +30,5 @@
     <string name="action_end_shift">End Shift</string>
 
     <string name="disclosure_location_title">Shift Location &amp; Telemetry Notice</string>
-    <string name="disclosure_location_body">During your shift, FleetOps records GPS in the background and reads phone battery and charging status. Choose Start live sharing to send GPS and battery readings in the background, or share one update manually. End Shift stops tracking.</string>
+    <string name="disclosure_location_body">Starting a shift shares your employee ID, GPS, phone battery and charging status automatically, even in the background. Anyone with the private shift code can see the latest reading. Stop sharing or end your shift anytime.</string>
 </resources>

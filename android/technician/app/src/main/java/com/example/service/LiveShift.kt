@@ -5,6 +5,7 @@ import com.example.FleetOpsApp
 import com.example.core.DeviceTelemetryCollector
 import com.example.data.remote.SupabaseClientProvider
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,7 +16,7 @@ import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** In-memory consent. A process restart always requires a new explicit opt-in. */
+/** Keep encrypted credentials only for the shift the technician started. */
 object LiveShift {
     data class Display(val viewer:String="",val message:String="")
     private data class Keys(val employee:String,val start:Long,val viewer:String,val write:String)
@@ -26,6 +27,20 @@ object LiveShift {
     private var worker:Job?=null
     private val http=OkHttpClient.Builder().followRedirects(false).callTimeout(12,TimeUnit.SECONDS).build()
     private fun secret()=UUID.randomUUID().toString().replace("-","")
+    private var sessionStore:com.example.data.security.SecureSessionStore?=null
+    @Volatile private var updates:Channel<Unit>?=null
+    fun onFix() { updates?.trySend(Unit) }
+
+    @Synchronized fun authorize(context:Context) {
+        val store=(context.applicationContext as FleetOpsApp).container.sessionStore
+        val user=store.loadSession() ?: return
+        val start=store.getShiftStartedAtMs() ?: return
+        if (!store.isShiftActive() || user.isOfflineSandbox || !SupabaseClientProvider.isConfigured || active!=null) return
+        sessionStore=store
+        store.saveSharing(JSONObject().put("employee",user.employeeId).put("start",start)
+            .put("viewer",secret()).put("writer",secret()).toString())
+    }
+
     @Synchronized fun start(context:Context) {
         if(active!=null) return
         val app=context.applicationContext as FleetOpsApp
@@ -34,7 +49,15 @@ object LiveShift {
         val start=store.getShiftStartedAtMs() ?: return
         if(!store.isShiftActive() || user.isOfflineSandbox || !SupabaseClientProvider.isConfigured ||
             !GpsTrackingService.state.value.isRunning) return
-        val keys=Keys(user.employeeId,start,secret(),secret())
+        val saved=store.loadSharing() ?: return
+        val keys=runCatching {
+            val data=JSONObject(saved)
+            Keys(data.getString("employee"),data.getLong("start"),data.getString("viewer"),data.getString("writer"))
+        }.getOrNull() ?: return
+        if(keys.employee!=user.employeeId || keys.start!=start) return
+        sessionStore=store
+        val wake=Channel<Unit>(Channel.CONFLATED)
+        updates=wake
         active=keys
         state.value=Display(keys.viewer,"Connecting…")
         worker=scope.launch {
@@ -56,9 +79,9 @@ object LiveShift {
                         check(store.isShiftActive() && store.getShiftStartedAtMs()==keys.start)
                         send(keys,body)
                         if(fresh) "Sharing phone battery and GPS" else "Sharing battery · waiting for GPS"
-                    }.getOrElse { "Update failed · retrying in 30 seconds" }
+                    }.getOrElse { "Update failed · retrying automatically" }
                     synchronized(this@LiveShift) { if(active===keys) state.value=Display(keys.viewer,message) }
-                    delay(30000)
+                    withTimeoutOrNull(15_000L) { wake.receive() }
                 }
             } finally {
                 synchronized(this@LiveShift) { if(active===keys) stop() }
@@ -67,6 +90,9 @@ object LiveShift {
     }
 
     @Synchronized fun stop() {
+        sessionStore?.saveSharing(null)
+        sessionStore=null
+        updates=null
         val keys=active ?: return
         active=null
         worker?.cancel()

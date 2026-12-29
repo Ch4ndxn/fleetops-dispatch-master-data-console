@@ -116,9 +116,16 @@ class SecureSessionStore(context: Context) {
     fun setShiftActive(active: Boolean, startedAtMs: Long? = null) {
         val editor = prefs.edit().putBoolean(KEY_SHIFT_ACTIVE, active)
         if (active && startedAtMs != null) editor.putLong(KEY_SHIFT_STARTED_AT, startedAtMs)
-        if (!active) editor.remove(KEY_SHIFT_STARTED_AT)
+        if (!active) editor.remove(KEY_SHIFT_STARTED_AT).remove("private_shift")
         editor.apply()
     }
+
+    fun saveSharing(value: String?) {
+        if (value == null) prefs.edit().remove("private_shift").apply()
+        else prefs.edit().putString("private_shift", encrypt(value)).apply()
+    }
+
+    fun loadSharing(): String? = decrypt(prefs.getString("private_shift", null))
 
     fun isShiftActive(): Boolean = prefs.getBoolean(KEY_SHIFT_ACTIVE, false)
 

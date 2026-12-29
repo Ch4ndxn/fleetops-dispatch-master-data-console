@@ -226,13 +226,11 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun isDisclosureAccepted(): Boolean = sessionStore.isLocationDisclosureAccepted()
-    fun acceptLocationDisclosure() = sessionStore.setLocationDisclosureAccepted(true)
-
     fun startShift(context: Context) {
         val sess = _session.value ?: return
         val techId = sess.employeeId.ifBlank { sess.userId }
         sessionStore.setShiftActive(true, System.currentTimeMillis())
+        com.example.service.LiveShift.authorize(context)
         _isShiftActive.value = true
         GpsTrackingService.start(context)
         viewModelScope.launch {

@@ -48,7 +48,7 @@ import java.util.UUID
 data class TrackingServiceState(
     val isRunning: Boolean = false,
     val trackingMode: String = "IDLE", // MOVING, APPROACHING, STATIONARY, HEARTBEAT, IDLE
-    val currentIntervalSec: Int = 30,
+    val currentIntervalSec: Int = 5,
     val lastHeartbeatMs: Long = 0L,
     val fixTimeMs: Long = 0L,
     val lastLatitude: Double? = null,
@@ -59,7 +59,7 @@ data class TrackingServiceState(
 
 /**
  * Native Android Foreground Location Service running independently of WebView/UI.
- * Uses adaptive intervals (30s moving, 15s approaching centre, 180s stationary, 60s heartbeat),
+ * Uses adaptive intervals (5s moving, 5s approaching centre, 10s stationary, 60s heartbeat),
  * persists offline GPS records in Room with unique operation IDs, emits low-battery alerts
  * (20%, 10%, 5%), evaluates centre geofences, and syncs to Supabase when connected.
  */
@@ -71,7 +71,7 @@ class GpsTrackingService : Service() {
     private lateinit var geofenceEngine: GeofenceAttendanceEngine
 
     private var heartbeatJob: Job? = null
-    private var currentIntervalSec: Int = 30
+    private var currentIntervalSec: Int = 5
     private var currentMode: String = "MOVING"
     private var fusedRegistered = false
     private var fallbackRegistered = false
@@ -112,9 +112,13 @@ class GpsTrackingService : Service() {
 
     private fun startTracking() {
         val app = application as FleetOpsApp
-        app.container.sessionStore.setShiftActive(true, app.container.sessionStore.getShiftStartedAtMs() ?: System.currentTimeMillis())
+        if (!app.container.sessionStore.isShiftActive()) {
+            stopSelf()
+            return
+        }
         _state.value = _state.value.copy(isRunning = true, trackingMode = currentMode, lastError = null)
-        requestLocationUpdates(intervalSec = 30)
+        LiveShift.start(this)
+        requestLocationUpdates(intervalSec = 5)
         startHeartbeatLoop()
     }
 
@@ -151,33 +155,45 @@ class GpsTrackingService : Service() {
         currentIntervalSec = intervalSec
         val intervalMs = intervalSec * 1000L
 
-        val startedFused = runCatching {
-            val req = LocationRequest.Builder(
-                if (hasFine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-                intervalMs
-            )
-                .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(5_000L))
-                .build()
-            fusedClient.requestLocationUpdates(req, fusedCallback, Looper.getMainLooper())
-            fusedRegistered = true
-        }.isSuccess
-
-        if (!startedFused) {
+        val generation = ++requestGeneration
+        fun fallback() {
+            if (generation != requestGeneration || !_state.value.isRunning || fallbackRegistered) return
             runCatching {
-                val provider = if (hasFine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    LocationManager.GPS_PROVIDER
-                } else {
-                    LocationManager.NETWORK_PROVIDER
-                }
-                locationManager.requestLocationUpdates(provider, intervalMs, 5f, fallbackListener, Looper.getMainLooper())
+                val provider = if (hasFine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                    LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+                locationManager.requestLocationUpdates(provider, intervalMs, 0f, fallbackListener, Looper.getMainLooper())
                 fallbackRegistered = true
             }.onFailure { err ->
                 _state.value = _state.value.copy(lastError = err.message ?: "GPS unavailable")
             }
         }
+        runCatching {
+            val req = LocationRequest.Builder(
+                if (hasFine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                intervalMs
+            )
+                .setWaitForAccurateLocation(false)
+                .setMaxUpdateDelayMillis(0L)
+                .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(5_000L))
+                .build()
+            fusedClient.requestLocationUpdates(req, fusedCallback, Looper.getMainLooper())
+                .addOnFailureListener { fallback() }
+            fusedRegistered = true
+            watchdog = serviceScope.launch(Dispatchers.Main) {
+                while (generation == requestGeneration && !fallbackRegistered) {
+                    delay(20_000L)
+                    if (System.currentTimeMillis() - _state.value.fixTimeMs >= 20_000L) fallback()
+                }
+            }
+        }.onFailure { fallback() }
     }
 
+    private var requestGeneration = 0
+    private var watchdog: Job? = null
+
     private fun stopLocationUpdates() {
+        requestGeneration++
+        watchdog?.cancel()
         if (fusedRegistered) {
             runCatching { fusedClient.removeLocationUpdates(fusedCallback) }
             fusedRegistered = false
@@ -217,12 +233,15 @@ class GpsTrackingService : Service() {
     private fun handleLocationUpdate(location: Location) {
         serviceScope.launch {
             val app = application as FleetOpsApp
-            val repo = app.container.repository
             val session = app.container.sessionStore.loadSession()
             if (session == null || !app.container.sessionStore.isShiftActive()) return@launch
             val techId = session.employeeId.ifBlank { session.userId }
             val shiftStart = app.container.sessionStore.getShiftStartedAtMs() ?: return@launch
             if (location.time < shiftStart || location.time <= _state.value.fixTimeMs) return@launch
+            _state.value = _state.value.copy(fixTimeMs = location.time,
+                lastLatitude = location.latitude, lastLongitude = location.longitude,
+                lastAccuracyMeters = location.accuracy, lastError = null)
+            LiveShift.onFix()
             val deviceId = app.container.sessionStore.getOrCreateDeviceId()
             val telemetry = telemetryCollector.capture()
             val cfg = app.container.database.remoteConfigDao().getConfig()
@@ -240,13 +259,15 @@ class GpsTrackingService : Service() {
 
             // Adaptive interval selection
             val (nextMode, nextIntervalSec) = when {
-                event is GeofenceEvent.Approaching -> "APPROACHING" to (cfg?.gpsApproachingIntervalSec ?: 15)
-                location.hasSpeed() && location.speed >= 1.5f -> "MOVING" to (cfg?.gpsMovingIntervalSec ?: 30)
-                else -> "STATIONARY" to (cfg?.gpsStationaryIntervalSec ?: 180)
+                event is GeofenceEvent.Approaching -> "APPROACHING" to 5
+                location.hasSpeed() && location.speed >= 1.5f -> "MOVING" to 5
+                else -> "STATIONARY" to 10
             }
             if (nextMode != currentMode || nextIntervalSec != currentIntervalSec) {
                 currentMode = nextMode
-                requestLocationUpdates(nextIntervalSec)
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (_state.value.isRunning && nextIntervalSec != currentIntervalSec) requestLocationUpdates(nextIntervalSec)
+                }
             }
 
             if (event is GeofenceEvent.Entered) {
@@ -301,16 +322,7 @@ class GpsTrackingService : Service() {
                 isRunning = true,
                 trackingMode = currentMode,
                 currentIntervalSec = currentIntervalSec,
-                fixTimeMs = ping.deviceTimestampMs,
-                lastLatitude = location.latitude,
-                lastLongitude = location.longitude,
-                lastAccuracyMeters = location.accuracy,
-                lastError = null,
             )
-
-            if (telemetry.internetConnected) {
-                repo.syncPendingData()
-            }
         }
     }
 

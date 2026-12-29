@@ -366,7 +366,7 @@ export const TechTrackerPage: React.FC = () => {
           console.warn('[Tracker] GPS warn', err.code, err.message);
         }
       },
-      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 40_000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 40_000 },
     );
   }, [recalc, upsertLocation, releaseWakeLock]);
 
@@ -375,6 +375,7 @@ export const TechTrackerPage: React.FC = () => {
     if (!employeeId.trim()) { setErrorMsg('Please enter your Employee ID first.'); setState('error'); return; }
     if (!navigator.geolocation) { setState('no_gps'); return; }
     if (!supabase) { setState('no_db'); return; }
+    setLastFix(null);
     setState('requesting');
     stateRef.current = 'requesting';
     setErrorMsg('');
@@ -636,18 +637,19 @@ export const TechTrackerPage: React.FC = () => {
             </div>
           )}
 
+          {!isTracking && <p className="text-xs text-slate-300 mb-2">Starting shares GPS with dispatch and automatically shares your employee ID, GPS, battery and charging status when available with anyone holding your private code. Keep this page open. Stop sharing anytime.</p>}
           {!isTracking ? (
             <button onClick={startTracking} disabled={isRequesting || !employeeId.trim()}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm
                          bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700
                          disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-              {isRequesting ? <><Loader2 className="w-4 h-4 animate-spin" /> Getting location…</> : <><Navigation className="w-4 h-4" /> Start Sharing Location</>}
+              {isRequesting ? <><Loader2 className="w-4 h-4 animate-spin" /> Getting location…</> : <><Navigation className="w-4 h-4" /> Start GPS &amp; battery sharing</>}
             </button>
           ) : (
             <button onClick={stopTracking}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm
                          bg-red-700 hover:bg-red-600 active:bg-red-800 transition-colors">
-              <WifiOff className="w-4 h-4" /> Stop Sharing Location
+              <WifiOff className="w-4 h-4" /> Stop sharing
             </button>
           )}
         </div>

@@ -23,14 +23,6 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
     val context=LocalContext.current
     var preview by remember(session.employeeId) { mutableStateOf<String?>(null) }
     val live by LiveShift.display.collectAsState()
-    var consent by remember { mutableStateOf(false) }
-    if (consent) AlertDialog(
-        onDismissRequest={consent=false},
-        title={Text("Share this shift live?")},
-        text={Text("FleetOps will send your employee ID, phone battery, charging status and recent GPS location every 30 seconds, including in the background. Anyone with your private code can view the latest update. Send it only to your dispatcher. Stop sharing or end your shift to close access. If offline, access expires five minutes after the last update.")},
-        confirmButton={ TextButton(onClick={ consent=false; LiveShift.start(context) }) {Text("Start live sharing")} },
-        dismissButton={ TextButton(onClick={ consent=false }) {Text("Cancel")} }
-    )
     val latitude=gps.lastLatitude
     val longitude=gps.lastLongitude
     val ready=phone.gpsEnabled && gps.isRunning && latitude!=null && longitude!=null &&
@@ -40,12 +32,13 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
             Text("Shift sharing",style=MaterialTheme.typography.titleMedium)
             Text(when {
                 !phone.gpsEnabled -> "Turn on Location in phone settings to include a GPS fix."
-                !ready -> "Waiting for a recent GPS fix. You can send battery status now."
+                !ready -> "Waiting for a recent GPS fix."
                 else -> "Last GPS fix · "+displayTime(gps.fixTimeMs)
             },style=MaterialTheme.typography.bodySmall)
             if(live.viewer.isEmpty()) {
-                Button(onClick={consent=true}, enabled=gps.isRunning, modifier=Modifier.fillMaxWidth()) {
-                    Text("Start live sharing")
+                Text("Share employee ID, GPS and phone battery in the background with anyone holding your new shift code.",style=MaterialTheme.typography.bodySmall)
+                Button(onClick={LiveShift.authorize(context); LiveShift.start(context)}, enabled=gps.isRunning, modifier=Modifier.fillMaxWidth()) {
+                    Text("Share GPS & battery")
                 }
             } else {
                 Text(live.message, style=MaterialTheme.typography.bodyMedium)
@@ -77,7 +70,7 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
                     } else append("GPS: No recent location")
                 }
             }, modifier=Modifier.fillMaxWidth()) {
-                Text(if(ready) "Share battery & location" else "Share battery status")
+                Text("Preview a one-time update")
             }
         }
     }
