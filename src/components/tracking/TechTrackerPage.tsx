@@ -1,3 +1,4 @@
+import {PrivatePhoneShare} from './PrivatePhoneShare';
 /**
  * TechTrackerPage — mobile PWA for field technicians
  *
@@ -331,7 +332,7 @@ export const TechTrackerPage: React.FC = () => {
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
         lastFixTimeRef.current = Date.now();
-        setLastFix({ lat: latitude, lng: longitude, accuracy: Math.round(accuracy), ts: new Date() });
+        setLastFix({ lat: latitude, lng: longitude, accuracy: Math.round(accuracy), ts: new Date(pos.timestamp) });
         setState('tracking');
         stateRef.current = 'tracking';
         recalc(latitude, longitude, accuracy);
@@ -615,6 +616,8 @@ export const TechTrackerPage: React.FC = () => {
               )}
             </div>
           )}
+
+          {isTracking && lastFix && <PrivatePhoneShare employeeId={employeeId} fix={lastFix} />}
 
           {isRequesting && (
             <div className="flex items-center gap-2 text-sm text-blue-400">

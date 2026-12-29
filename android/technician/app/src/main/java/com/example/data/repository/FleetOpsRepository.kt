@@ -199,7 +199,6 @@ class FleetOpsRepository(
 
     // The deployed console does not provide telemetry or remote-config endpoints.
     suspend fun refreshRemoteConfig() = Unit
-    suspend fun pushDeviceHeartbeat(telemetry: DeviceTelemetrySnapshot, isTrackingActive: Boolean) = Unit
 
     suspend fun syncPendingData() = withContext(Dispatchers.IO) {
         val api = SupabaseClientProvider.getApi()

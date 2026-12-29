@@ -1,3 +1,4 @@
+import {useShifts,batteryText} from './ShiftPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Search, Wifi, WifiOff } from 'lucide-react';
 import { getCenters, getTechnicians, getTickets, subscribeToDataChanges } from '../../../services/storage';
@@ -21,7 +22,8 @@ export const TechnicianTrackingPage: React.FC = () => {
   const technicians = useMemo(() => deduped.map(d => d.tech), [deduped]);
   const idsFor = (eid: string) => deduped.find(d => normEid(d.tech.employeeId) === eid)?.ids ?? [];
 
-  const { locations, status, loaded, error } = useLatestLocations();
+  const { locations:legacy, status, loaded, error } = useLatestLocations();
+  const {locations,readings,panel}=useShifts(legacy);
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 15_000); return () => clearInterval(t); }, []);
 
@@ -64,14 +66,15 @@ export const TechnicianTrackingPage: React.FC = () => {
   const selectedTech = selected ? technicians.find(t => normEid(t.employeeId) === selected) : null;
   if (selectedTech) {
     return (
-      <TechnicianDashboard
+      <> {panel}<TechnicianDashboard
+        reading={readings.get(selected!)}
         tech={selectedTech}
         techIds={idsFor(selected!)}
         location={locations.get(selected!)}
         technicians={technicians.filter(t => t.employeeId)}
         onSelect={setSelected}
         onBack={() => setSelected(null)}
-      />
+      /></>
     );
   }
 
@@ -93,6 +96,7 @@ export const TechnicianTrackingPage: React.FC = () => {
 
       {error && <div className="text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2">Could not load locations: {error}</div>}
 
+      {panel}
       {/* Summary chips */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {(['live', 'delayed', 'stale', 'offline', 'none'] as Freshness[]).map(id => (
@@ -145,6 +149,7 @@ export const TechnicianTrackingPage: React.FC = () => {
                 </div>
                 <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${FRESHNESS_STYLE[r.f].badge}`}>{FRESHNESS_STYLE[r.f].label}</span>
               </div>
+              <div className="mt-2 font-medium text-xs">{batteryText(readings.get(r.eid))}</div>
               <div className="mt-3 text-xs text-slate-600">{describeFreshness(r.loc?.updated_at)}</div>
               <div className="mt-1 text-xs text-slate-400">
                 {r.centre ? (r.f === 'live' || r.f === 'delayed' ? `At ${r.centre}` : `Last known near ${r.centre}`) : 'Not at a known centre'}
@@ -162,7 +167,7 @@ export const TechnicianTrackingPage: React.FC = () => {
             <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-4 py-2">Technician</th><th className="text-left px-4 py-2">City</th>
-                <th className="text-left px-4 py-2">Location status</th><th className="text-left px-4 py-2">Centre</th>
+                <th className="text-left px-4 py-2">Battery</th><th className="text-left px-4 py-2">Location status</th><th className="text-left px-4 py-2">Centre</th>
                 <th className="text-right px-4 py-2">Assigned</th><th className="text-right px-4 py-2">Pending</th>
               </tr>
             </thead>
@@ -170,7 +175,7 @@ export const TechnicianTrackingPage: React.FC = () => {
               {rows.map(r => (
                 <tr key={r.t.id} onClick={() => setSelected(r.eid)} className="border-t border-slate-100 cursor-pointer hover:bg-blue-50/40">
                   <td className="px-4 py-2"><div className="font-medium text-slate-900">{r.t.name}</div><div className="text-xs text-slate-400">{r.eid}</div></td>
-                  <td className="px-4 py-2">{r.t.city}</td>
+                  <td className="px-4 py-2">{r.t.city}</td><td className="px-4 py-2">{batteryText(readings.get(r.eid))}</td>
                   <td className="px-4 py-2">
                     <span className="inline-block w-2 h-2 rounded-full mr-2" style={{ background: FRESHNESS_STYLE[r.f].color }} />
                     <span className="text-xs">{describeFreshness(r.loc?.updated_at)}</span>

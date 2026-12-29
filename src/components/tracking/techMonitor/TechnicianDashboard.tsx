@@ -1,3 +1,4 @@
+import {batteryText, type Reading} from './ShiftPanel';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { ArrowLeft, Phone, Navigation, Crosshair, History, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -30,6 +31,7 @@ interface VisitRow {
 }
 
 interface Props {
+  reading?:Reading;
   tech: Technician;
   /** Every internal id that maps to this employee (duplicate records are merged). */
   techIds?: string[];
@@ -53,7 +55,7 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, technicians, onSelect, onBack }) => {
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, reading, technicians, onSelect, onBack }) => {
   const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
@@ -228,7 +230,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
             <Field label="Last GPS update" value={location ? `${formatDateTime(location.updated_at)} (${formatAgo(location.updated_at)})` : 'No location received'} muted={!location} />
             <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
-            <Field label="Battery" value={UNAVAILABLE} muted />
+            <Field label="Battery" value={batteryText(reading)} muted={reading?.battery==null} />
             <Field label="Speed" value={UNAVAILABLE} muted />
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-2 gap-4 content-start">
@@ -260,7 +262,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
                 <Field label="Elapsed" value={formatAgo(location.updated_at)} />
                 <Field label="Last known address" value={UNAVAILABLE} muted />
                 <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
-                <Field label="Battery / charging" value={UNAVAILABLE} muted />
+                <Field label="Battery / charging" value={batteryText(reading)} muted={reading?.battery==null} />
                 <Field label="Speed" value={UNAVAILABLE} muted />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -437,12 +439,12 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <Field label="Device model" value={UNAVAILABLE} muted />
           <Field label="Android version" value={UNAVAILABLE} muted />
           <Field label="App version" value={UNAVAILABLE} muted />
-          <Field label="Battery %" value={UNAVAILABLE} muted />
-          <Field label="Charging" value={UNAVAILABLE} muted />
+          <Field label="Battery %" value={batteryText(reading)} muted={reading?.battery==null} />
+          <Field label="Charging" value={reading?.charging==null?UNAVAILABLE:reading.charging?"Yes":"No"} muted={reading?.charging==null} />
           <Field label="GPS permission" value={UNAVAILABLE} muted />
           <Field label="Network" value={UNAVAILABLE} muted />
           <p className="sm:col-span-3 text-xs text-slate-400">
-            The current tracker only reports position and accuracy. Other device fields need telemetry support in the technician app.
+            {reading ? 'Phone updated '+formatDateTime(reading.seen_at) : 'Enter a private shift code above for phone readings. Older GPS-only shares do not include battery.'}
           </p>
         </div>
       )}

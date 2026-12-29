@@ -50,6 +50,7 @@ data class TrackingServiceState(
     val trackingMode: String = "IDLE", // MOVING, APPROACHING, STATIONARY, HEARTBEAT, IDLE
     val currentIntervalSec: Int = 30,
     val lastHeartbeatMs: Long = 0L,
+    val fixTimeMs: Long = 0L,
     val lastLatitude: Double? = null,
     val lastLongitude: Double? = null,
     val lastAccuracyMeters: Float? = null,
@@ -118,6 +119,7 @@ class GpsTrackingService : Service() {
     }
 
     private fun stopTrackingAndShift() {
+        LiveShift.stop()
         val app = application as FleetOpsApp
         app.container.sessionStore.setShiftActive(false)
         heartbeatJob?.cancel()
@@ -199,7 +201,6 @@ class GpsTrackingService : Service() {
 
                 _state.value = _state.value.copy(lastHeartbeatMs = telemetry.capturedAtMs)
                 runCatching {
-                    app.container.repository.pushDeviceHeartbeat(telemetry, isTrackingActive = true)
                     if (telemetry.internetConnected) {
                         app.container.repository.syncPendingData()
                     }
@@ -220,6 +221,8 @@ class GpsTrackingService : Service() {
             val session = app.container.sessionStore.loadSession()
             if (session == null || !app.container.sessionStore.isShiftActive()) return@launch
             val techId = session.employeeId.ifBlank { session.userId }
+            val shiftStart = app.container.sessionStore.getShiftStartedAtMs() ?: return@launch
+            if (location.time < shiftStart || location.time <= _state.value.fixTimeMs) return@launch
             val deviceId = app.container.sessionStore.getOrCreateDeviceId()
             val telemetry = telemetryCollector.capture()
             val cfg = app.container.database.remoteConfigDao().getConfig()
@@ -291,11 +294,14 @@ class GpsTrackingService : Service() {
                 synced = false,
             )
 
+            if (!app.container.sessionStore.isShiftActive() ||
+                app.container.sessionStore.getShiftStartedAtMs() != shiftStart) return@launch
             app.container.database.gpsDao().insertPing(ping.copy(technicianId = "LOCAL:$techId", synced = true))
             _state.value = _state.value.copy(
                 isRunning = true,
                 trackingMode = currentMode,
                 currentIntervalSec = currentIntervalSec,
+                fixTimeMs = ping.deviceTimestampMs,
                 lastLatitude = location.latitude,
                 lastLongitude = location.longitude,
                 lastAccuracyMeters = location.accuracy,
@@ -383,6 +389,7 @@ class GpsTrackingService : Service() {
     }
 
     override fun onDestroy() {
+        LiveShift.stop()
         heartbeatJob?.cancel()
         stopLocationUpdates()
         serviceScope.cancel()
@@ -429,6 +436,7 @@ class GpsTrackingService : Service() {
         }
 
         fun stop(context: Context) {
+            LiveShift.stop()
             val intent = Intent(context, GpsTrackingService::class.java).apply { action = ACTION_STOP_SHIFT }
             runCatching { context.startService(intent) }
         }

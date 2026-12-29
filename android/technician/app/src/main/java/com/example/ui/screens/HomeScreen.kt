@@ -154,8 +154,8 @@ fun HomeScreen(
         }
     }
 
-    fun triggerStartShift() {
-        if (!isDisclosureAccepted) {
+    fun triggerStartShift(acceptedNow: Boolean = false) {
+        if (!acceptedNow && !isDisclosureAccepted) {
             showDisclosureDialog = true
             return
         }
@@ -190,7 +190,7 @@ fun HomeScreen(
                 Button(onClick = {
                     showDisclosureDialog = false
                     onAcceptDisclosure()
-                    triggerStartShift()
+                    triggerStartShift(acceptedNow = true)
                 }) { Text("Agree & Start Shift") }
             },
             dismissButton = {
@@ -322,7 +322,7 @@ fun HomeScreen(
                     ) {
                         TelemetryChip(
                             icon = if (telemetry.gpsEnabled && trackingState.isRunning) Icons.Default.GpsFixed else Icons.Default.GpsOff,
-                            label = if (trackingState.isRunning) "GPS ON" else "GPS IDLE",
+                            label = when { !trackingState.isRunning -> "GPS IDLE"; !telemetry.gpsEnabled -> "GPS OFF"; trackingState.fixTimeMs == 0L -> "WAITING"; else -> "GPS ON" },
                             tint = if (trackingState.isRunning) Emerald500 else Color(0xFFFBBF24),
                             onClick = onOpenDiagnostics,
                             modifier = Modifier.weight(1f),
@@ -359,6 +359,10 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        if (isShiftActive) {
+            item { ShiftSharing(session, telemetry, trackingState) }
         }
 
         // Current Centre & Attendance Card

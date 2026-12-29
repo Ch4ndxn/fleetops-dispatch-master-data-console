@@ -2,7 +2,7 @@
 
 Use the same Supabase project as the web console. Create a local .env in android/technician with SUPABASE_URL and SUPABASE_ANON_KEY. Use the public publishable key only. Never use a service role or secret key. The public workflow deliberately builds without these settings.
 
-The native app reads active technicians, active centers, assigned tickets and city-matched unassigned tickets. Assignment uses technicians.id, not employee_id. Both In Progess and In Progress map to IN_PROGRESS. Paused jobs appear under Assigned. The app makes no native server writes. Shift GPS stays on the phone. Job cards and their attachments remain local. The embedded web console retains its own permissions and can change live data.
+The native app reads active technicians, active centers, assigned tickets and city-matched unassigned tickets. Assignment uses technicians.id, not employee_id. Both In Progess and In Progress map to IN_PROGRESS. Paused jobs appear under Assigned. Shift GPS stays on the phone unless live sharing is enabled. Job cards and their attachments remain local. The embedded web console retains its own permissions and can change live data.
 
 1. Compare the online city and technician dropdowns with the dispatch console.
 2. Select a test technician. Verify assignments against the console, then open Nearby and check city and map coordinates. Centers without a coordinate match cannot be used for navigation.

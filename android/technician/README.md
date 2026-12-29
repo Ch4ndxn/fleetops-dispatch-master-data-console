@@ -11,6 +11,12 @@ On feature/technician-app, pushes touching the app or workflow build a debug APK
 
 The CI APK has no credentials or fallback data. For a live build, create an untracked android/technician/.env before compiling. Use SUPABASE_URL and SUPABASE_ANON_KEY with the publishable client key. Do not publish a configured build with permissive database policies. See docs/TESTING_AND_SETUP.md.
 
-Version 1.0.1 removes the local demo controls and clears flagged preview records on database open. The native app reads dispatch records. Ticket changes, GPS and attachments are not uploaded. The embedded console retains its own permissions.
+Version 1.0.1 removes the local demo controls and clears flagged preview records on database open. The native app reads dispatch records. Ticket changes and attachments stay local. GPS sharing requires opt-in. The embedded console retains its own permissions.
 
 The map uses Leaflet 1.9.4 (license in app/src/main/assets/dc/LICENSE) with OpenStreetMap street tiles. The DC list remains available without tiles. Tile requests reveal the viewport to the tile provider. Ticket and vehicle details stay outside the tile requests.
+
+## 1.0.2 · Optional shift sharing
+
+Start a shift, allow location, then select Start live sharing on Home. Confirm the disclosure and send the private viewer code directly to the authorized dispatcher. The dispatcher can paste the code in Technician Tracking. Each share uses fresh, separate in-memory reader and writer keys. Confirm the sender independently because selecting an employee name does not verify identity. A 30-second heartbeat can update phone status without a GPS fix. GPS has its own timestamp. Stop sharing or end the shift to revoke the code. A lost connection leaves at most five minutes of access after the last successful upload. The next new shift clears rows older than 24 hours.
+
+The optional private feed uses the two RPCs defined in supabase/shift_sharing.sql at repository root, already applied to ZenMo. No location is uploaded by the Android app before opt-in. Existing browser GPS sharing uses its original permissions independently. Do not put either private code in a URL, repository or log. The manual one-time share remains available if offline.

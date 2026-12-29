@@ -257,7 +257,7 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
             val st = syncState.value
             _toastMessage.tryEmit(
                 when (st.status) {
-                    "ONLINE" -> "Live tickets refreshed. GPS and changes stay on this device."
+                    "ONLINE" -> "Tickets refreshed. Manage live sharing on Home."
                     "OFFLINE" -> st.lastError ?: "Offline — records remain queued safely."
                     "ERROR" -> "Sync error: ${st.lastError ?: "Unknown"}"
                     else -> "Sync completed."

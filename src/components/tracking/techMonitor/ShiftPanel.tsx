@@ -1,0 +1,80 @@
+import React, {useEffect, useState} from 'react';
+import {supabase} from '../../../lib/supabase';
+import type {LatestLocation} from './useLatestLocations';
+import {normEid} from './monitorUtils';
+
+export type Reading = {
+  employee_id:string; battery:number|null; charging:boolean|null;
+  lat:number|null; lng:number|null; accuracy:number|null; fix_at:string|null; seen_at:string;
+};
+
+export function batteryText(row?: Reading) {
+  if (row?.battery == null) return 'Battery unavailable';
+  return row.battery + '%' + (row.charging ? ' · Charging' : row.charging === false ? ' · On battery' : '');
+}
+
+export function useShifts(base:Map<string,LatestLocation>) {
+  const [codes,setCodes]=useState<string[]>([]);
+  const [rows,setRows]=useState<Record<string,Reading>>({});
+  const [message,setMessage]=useState('');
+  const [input,setInput]=useState('');
+  useEffect(()=>{
+    const client=supabase;
+    if(!client || !codes.length) {setRows({});return;}
+    let cancelled=false;
+    let timer:number;
+    const poll=async()=>{
+      const next:Record<string,Reading>={};
+      let offline=false;
+      await Promise.all(codes.map(async code=>{
+        try {
+          const {data,error}=await client.rpc('fleet_share_read',{p_view:code});
+          if(error) throw error;
+          if(data?.[0]) next[code]=data[0];
+        } catch { offline=true; }
+      }));
+      if(cancelled)return;
+      setRows(next);
+      setMessage(offline?'Cannot refresh private shifts. Retrying…':
+        codes.length!==Object.keys(next).length?'A shift is waiting for an update, ended or expired.':'');
+      timer=window.setTimeout(poll,15000);
+    };
+    void poll();
+    return ()=>{cancelled=true;window.clearTimeout(timer);};
+  },[codes]);
+  const readings=new Map<string,Reading>();
+  const locations=new Map(base);
+  for(const [code,row] of Object.entries(rows)){
+    if(!codes.includes(code) || Date.now()-Date.parse(row.seen_at)>300000) continue;
+    const key=normEid(row.employee_id);
+    const old=readings.get(key);
+    if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at))continue;
+    readings.set(key,row);
+    if(row.lat!=null && row.lng!=null && row.fix_at) {
+      locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
+    } else locations.delete(key);
+  }
+  const panel=<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
+    <h2 className="font-semibold">Private shift readings</h2>
+    <form className="flex flex-wrap gap-2" onSubmit={e=>{
+      e.preventDefault();
+      const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
+      if(!code || !supabase) {setMessage(!code?'Paste the 32-character shift code.':'Supabase is not configured.');return;}
+      setInput('');setMessage('Checking shift…');setCodes(old=>[...old.filter(c=>c!==code),code]);
+    }}>
+      <input className="border rounded-lg p-2 text-sm grow" type="password" value={input} autoComplete="off"
+        placeholder="Paste shift code or message" aria-label="Shift code" onChange={e=>setInput(e.target.value)}/>
+      <button className="bg-slate-900 text-white rounded-lg px-4 py-2 text-sm">View shift</button>
+    </form>
+    {message && <p className="text-xs text-amber-800">{message}</p>}
+    {codes.map((code,i)=>{
+      const row=rows[code];
+      return <div className="flex gap-3 items-center text-sm" key={code}>
+        <span className="grow">{row ? row.employee_id+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() : 'Shift '+(i+1)+' · No current reading'}</span>
+        <button className="underline" onClick={()=>setCodes(c=>c.filter(x=>x!==code))}>Remove</button>
+      </div>;
+    })}
+    <p className="text-xs text-slate-500">Codes stay in memory until you close or reload this page. Verify the sender before using a reading.</p>
+  </section>;
+  return {locations,readings,panel};
+}
