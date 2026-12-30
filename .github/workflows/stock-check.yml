@@ -1,0 +1,21 @@
+name: Inventory database integration
+on:
+  push:
+    branches: [feature/database-inventory]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix tests --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/console.mjs

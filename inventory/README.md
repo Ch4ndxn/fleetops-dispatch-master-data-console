@@ -1,33 +1,17 @@
-# FleetOps vendor inventory
+# FleetOps stock
 
-Use this branch for preview. The vendor feed is independent of the manual stock ledger and never places orders. Keep the sheet ID and credentials out of Git.
+The console and Android 1.0.5 share fleet_bag.stock. No vendor sheet, upload or trigger is required. Use the existing configured Supabase project. Do not run old sheet setup scripts. The old sheet bridge is retired.
 
-## One-time setup
+The database owner provisions the inventory manager key outside the repository. Only a digest goes into fleet_bag.managers. Use a separate key per operator for attribution. Use Lock on shared terminals. The web app remembers a verified key in the current browser tab only. The key does not authorize technician pairing or database administration.
 
-1. In the Supabase project used by FleetOps, open SQL Editor and run inventory/setup.sql once. Save the two output tokens securely. Only the read token belongs in the inventory screen. The write token belongs only in the private sync project. The manual ledger has its own separate migration and is optional for the vendor view.
-2. Create a private standalone project at https://script.google.com/home/start with a Google account that can view the sheet. Replace Code.gs with inventory/Code.gs. Do not use a project shared with vendor editors.
-3. In Project Settings → Script properties, add these four properties.
+## Workflow
 
-| Name | Value |
-| --- | --- |
-| SHEET_ID | The characters between /d/ and /edit in the vendor Sheet URL |
-| PROJECT_REF | The project reference from the FleetOps Supabase project URL |
-| PUBLISHABLE_KEY | That project's publishable API key |
-| WRITE_TOKEN | The write token returned by step 1 |
+1. Open Spare Inventory. Enter the manager key. Pick a city or search by SKU.
+2. Choose Update. Receive adds units directly. Set in transit records the outstanding total. Receive shipment adds the received units and subtracts the same quantity from transit. Stock count sets an absolute verified balance. Set target stores the desired quantity. Always enter a receipt ID or reason.
+3. The reorder quantity is max(0, target minus on hand minus in transit). No recommendation is made for an unset target or negative opening balance. Correct negative balances using a physical count.
+4. Technicians record usage in Spare Bag on an assigned ticket. Records and balances change in the same transaction. A client with an older row version must refresh. Use Movement log to reconcile the latest 500 events per selected city and export matching rows. Usage covers the trailing 30 days of FleetOps transactions.
+5. The shared balance is refreshed every 30 seconds. Lock the screen after use. No subsequent vendor sheet edits affect stock.
 
-4. Save, select startInventory and run once. Authorize Google access. Check Executions for the synced row count and Triggers for one five-minute trigger. To pause, remove the syncInventory trigger. The script only reads sheet values. The account running it needs continuing read access.
-5. Deploy a branch preview with the same VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY as FleetOps. Open Spare Inventory → Vendor sheet, enter the read token and compare a city against City_Inventory and Refill_Plan. Clear the date input to return to latest. Refresh reads Supabase. Run syncInventory in Apps Script to force a source refresh.
+For a deployment already running the shared bag, apply supabase/inventory_database.sql once. Keep fleet_bag outside the exposed schemas. Do not reapply initial stock. The original shared_bag.sql is a historical migration for a new empty database. Apply both in order before provisioning. Never use a service role key in the client.
 
-## Checks
-
-The latest successful snapshot per IST day is retained for 90 days. A failed import leaves the previous snapshot intact. The app checks the database every minute. A stale snapshot over 15 minutes old or a dated snapshot cannot export. Confirm the source usage dates separately, since last sync reflects import time.
-
-The adapter expects the 14 city columns D–Q, header row 5 for City_Inventory, Calc_Usage, Calc_Transit and Refill_Plan, row 8 for Part_Wise_Order_Plan, row 4 for Part_Master and Settings E13 for usage days. Check these mappings before changing the workbook layout. Verify missing, duplicate and negative entries with the vendor. Export includes only eligible immediate refill rows for the current city and search. Planned amounts are never added.
-
-If a key is lost, rotate the affected token by running the following in the SQL editor. Change read to write for the sync key and update the private script property afterwards.
-
-```sql
-with s as materialized (select gen_random_uuid()::text || gen_random_uuid()::text as token)
-update fleet_feed.keys set digest=sha256(convert_to(s.token,'UTF8')) from s
-where kind='read' returning s.token;
-```
+Test with node tests/console.mjs and @electric-sql/pglite installed. Tests use a disposable database.
