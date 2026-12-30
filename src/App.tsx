@@ -110,6 +110,7 @@ const CityRoutesPage = lazyPage(() => import('./components/cityroutes/CityRoutes
 const SmartRoutePlannerPage = lazyPage(() => import('./components/smartrouter/SmartRoutePlannerPage').then(m => ({ default: m.SmartRoutePlannerPage })));
 const VroomRosterPage = lazyPage(() => import('./components/vroomroster/VroomRosterPage').then(m => ({ default: m.VroomRosterPage })));
 const ClusterRoutesPage = lazyPage(() => import('./components/clusterroutes/ClusterRoutesPage').then(m => ({ default: m.ClusterRoutesPage })));
+const SessionTrackingPage = lazyPage(() => import('./components/tracking/techMonitor/TechnicianTrackingPage').then(m => ({ default: m.SessionTrackingPage })));
 const TechnicianTrackingPage = lazyPage(() => import('./components/tracking/techMonitor/TechnicianTrackingPage').then(m => ({ default: m.TechnicianTrackingPage })));
 const InventoryPage = lazyPage(() => import('./components/inventory/DatabaseStock'));
 const DcPocPage = lazyPage(() => import('./components/dcpoc/DcPocPage').then(m => ({ default: m.DcPocPage })));
@@ -140,6 +141,7 @@ type NavTab =
   | 'VROOM ROUTES'
   | 'CLUSTER ROUTES'
   | 'VISIT LOG'
+  | 'SESSION TRACKING'
   | 'TECH TRACKING'
   | 'INVENTORY'
   | 'DC POC';
@@ -179,6 +181,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'VROOM ROUTES',       label: 'VROOM Routes',      icon: Route },
       { id: 'CLUSTER ROUTES',     label: 'Cluster Routes',    icon: Waypoints },
       { id: 'LIVE TRACKING',      label: 'Live Tracking',     icon: Radio },
+      { id: 'SESSION TRACKING',   label: 'Session Tracking', icon: Activity },
       { id: 'TECH TRACKING',      label: 'Technician Tracking', icon: Crosshair },
       { id: 'INVENTORY',          label: 'Spare Inventory',   icon: Package },
       { id: 'VISIT LOG',          label: 'Visit Log',         icon: CheckSquare },
@@ -416,6 +419,7 @@ export default function App() {
             <InventoryPage />
           )}
 
+          {activeTab === 'SESSION TRACKING' && <SessionTrackingPage />}
           {activeTab === 'TECH TRACKING' && (
             <TechnicianTrackingPage />
           )}

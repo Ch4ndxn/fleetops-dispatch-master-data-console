@@ -85,8 +85,9 @@ export function useShifts(base:Map<string,LatestLocation>) {
     {message && <p className="text-xs text-amber-800">{message}</p>}
     {codes.map((code,i)=>{
       const row=rows[code];
-      return <div className="flex gap-3 items-center text-sm" key={code}>
+      return <div className="flex flex-wrap gap-3 items-center text-sm" key={code}>
         <span className="grow">{row ? row.employee_id+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() + (row.fix_at ? ' · GPS ' + Math.max(0, Math.floor((Date.now()-Date.parse(row.fix_at))/1000)) + 's ago' : ' · Waiting for GPS') : 'Shift '+(i+1)+' · No current reading'}</span>
+        {row?.fix_at && row.lat!=null && row.lng!=null && <a target="_blank" rel="noopener noreferrer" className="text-blue-700 underline" href={'https://www.google.com/maps/search/?api=1&query='+row.lat+','+row.lng}>{Date.now()-Date.parse(row.fix_at)>45000?'Last known GPS':'Open GPS fix'}</a>}
         <button className="underline" onClick={()=>setCodes(c=>c.filter(x=>x!==code))}>Remove</button>
       </div>;
     })}

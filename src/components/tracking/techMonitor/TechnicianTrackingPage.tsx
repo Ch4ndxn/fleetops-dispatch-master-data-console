@@ -16,7 +16,8 @@ const FILTERS: { id: 'all' | Freshness; label: string }[] = [
   { id: 'stale', label: 'Stale' }, { id: 'offline', label: 'Offline' }, { id: 'none', label: 'No location' },
 ];
 
-export const TechnicianTrackingPage: React.FC = () => {
+export const SessionTrackingPage = () => <TechnicianTrackingPage sessionsOnly />;
+export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessionsOnly=false}) => {
   const [rawTechs, setRawTechs] = useState<Technician[]>(() => getTechnicians());
   useEffect(() => subscribeToDataChanges(() => setRawTechs(getTechnicians())), []);
   const deduped = useMemo(() => dedupeTechnicians(rawTechs), [rawTechs]);
@@ -78,6 +79,17 @@ export const TechnicianTrackingPage: React.FC = () => {
       /></div>
     );
   }
+
+  if (sessionsOnly) return (
+    <div className="space-y-4">
+      <header>
+        <h1 className="text-xl font-bold text-slate-900">Session Tracking</h1>
+        <p className="text-sm text-slate-600">Select an active technician for their dashboard. Use a private shift code below for GPS and phone battery.</p>
+      </header>
+      <DispatcherRoster key="dispatcher" people={technicians} select={setSelected} />
+      <React.Fragment key="readings">{panel}</React.Fragment>
+    </div>
+  );
 
   const counts = (id: Freshness) => technicians.filter(t => t.employeeId && classifyFreshness(locations.get(normEid(t.employeeId))?.updated_at) === id).length;
 
