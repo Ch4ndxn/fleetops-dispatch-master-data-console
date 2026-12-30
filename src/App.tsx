@@ -111,7 +111,7 @@ const SmartRoutePlannerPage = lazyPage(() => import('./components/smartrouter/Sm
 const VroomRosterPage = lazyPage(() => import('./components/vroomroster/VroomRosterPage').then(m => ({ default: m.VroomRosterPage })));
 const ClusterRoutesPage = lazyPage(() => import('./components/clusterroutes/ClusterRoutesPage').then(m => ({ default: m.ClusterRoutesPage })));
 const TechnicianTrackingPage = lazyPage(() => import('./components/tracking/techMonitor/TechnicianTrackingPage').then(m => ({ default: m.TechnicianTrackingPage })));
-const InventoryPage = lazyPage(() => import('./components/inventory/InventoryPage').then(m => ({ default: m.InventoryPage })));
+const InventoryPage = lazyPage(() => import('./components/inventory/VendorInventory'));
 const DcPocPage = lazyPage(() => import('./components/dcpoc/DcPocPage').then(m => ({ default: m.DcPocPage })));
 
 type NavTab =
@@ -533,3 +533,4 @@ export default function App() {
     </div>
   );
 }
+
