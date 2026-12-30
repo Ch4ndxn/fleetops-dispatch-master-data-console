@@ -1,10 +1,11 @@
+import {activeTime} from './activeTime';
 import React, {useEffect, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import type {LatestLocation} from './useLatestLocations';
 import {normEid} from './monitorUtils';
 
 export type Reading = {
-  employee_id:string; battery:number|null; charging:boolean|null;
+  active_seconds:number|null; employee_id:string; battery:number|null; charging:boolean|null;
   lat:number|null; lng:number|null; accuracy:number|null; fix_at:string|null; seen_at:string;
 };
 
@@ -43,7 +44,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
       let offline=false;
       await Promise.all(codes.map(async code=>{
         try {
-          const {data,error}=await client.rpc('fleet_share_read',{p_view:code});
+          const {data,error}=await client.rpc('fleet_timed_read',{p_view:code});
           if(error) throw error;
           if(data?.[0]) next[code]=data[0];
         } catch { offline=true; }
@@ -86,7 +87,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     {codes.map((code,i)=>{
       const row=rows[code];
       return <div className="flex flex-wrap gap-3 items-center text-sm" key={code}>
-        <span className="grow">{row ? row.employee_id+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() + (row.fix_at ? ' · GPS ' + Math.max(0, Math.floor((Date.now()-Date.parse(row.fix_at))/1000)) + 's ago' : ' · Waiting for GPS') : 'Shift '+(i+1)+' · No current reading'}</span>
+        <span className="grow">{row ? row.employee_id+' · Active time '+activeTime(row.active_seconds)+' · '+batteryText(row)+' · '+new Date(row.seen_at).toLocaleTimeString() + (row.fix_at ? ' · GPS ' + Math.max(0, Math.floor((Date.now()-Date.parse(row.fix_at))/1000)) + 's ago' : ' · Waiting for GPS') : 'Shift '+(i+1)+' · No current reading'}</span>
         {row?.fix_at && row.lat!=null && row.lng!=null && <a target="_blank" rel="noopener noreferrer" className="text-blue-700 underline" href={'https://www.google.com/maps/search/?api=1&query='+row.lat+','+row.lng}>{Date.now()-Date.parse(row.fix_at)>45000?'Last known GPS':'Open GPS fix'}</a>}
         <button className="underline" onClick={()=>setCodes(c=>c.filter(x=>x!==code))}>Remove</button>
       </div>;

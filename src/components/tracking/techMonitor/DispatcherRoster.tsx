@@ -1,12 +1,14 @@
+import {activeTime} from './activeTime';
 import React,{useEffect,useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {normEid} from './monitorUtils';
 
-type Row={employee_id:string;seen_at:string};
+export type Row={active_seconds:number|null;employee_id:string;seen_at:string};
 type Person={employeeId:string;name:string};
-export function DispatcherRoster({people,select}:{people:Person[];select:(id:string)=>void}){
+export function DispatcherRoster({people,select,onRows}:{onRows:(rows:Row[])=>void;people:Person[];select:(id:string)=>void}){
  const [key,setKey]=useState('');
  const [rows,setRows]=useState<Row[]>([]);
+ useEffect(()=>{onRows(rows);},[rows,onRows]);
  const [notice,setNotice]=useState('');
  const [checked,setChecked]=useState('');
  async function unlock(file:File){
@@ -27,7 +29,7 @@ export function DispatcherRoster({people,select}:{people:Person[];select:(id:str
    const abort=new AbortController();
    const timeout=window.setTimeout(()=>abort.abort(),20000);
    try{
-    const {data,error}=await client.rpc('fleet_dispatch_roster',{p_key:key}).abortSignal(abort.signal);
+    const {data,error}=await client.rpc('fleet_timed_roster',{p_key:key}).abortSignal(abort.signal);
     if(stopped)return;
     if(error?.code==='42501'){
      setKey('');setRows([]);setChecked('');setNotice('Access denied. Select a valid dispatcher file.');return;
@@ -52,13 +54,13 @@ export function DispatcherRoster({people,select}:{people:Person[];select:(id:str
    <input type="file" accept=".html" className="w-full text-sm" aria-label="Choose dispatcher file" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void unlock(f);}}/>
   </>}
   {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
-  {checked && <p className="text-xs text-slate-500">Phone updates in the last 5 minutes · Checked {checked} · Refreshes every 5 seconds. GPS freshness is shown separately below.</p>}
+  {checked && <p className="text-xs text-slate-500">Phone updates in the last 5 minutes · Checked {checked} · Refreshes every 5 seconds. Active time (HH:MM:SS) runs from first to last check-in. A gap of 5 minutes resets it.</p>}
   {checked && !rows.length && <p className="text-sm">No recent check-ins. New shifts will appear automatically.</p>}
   {rows.map(row=>{
    const id=normEid(row.employee_id),person=people.find(t=>normEid(t.employeeId)===id);
    return <div key={id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
     {person?<button className="text-blue-700 font-medium underline" onClick={()=>select(id)}>{person.name} · {id}</button>:<strong>{id}</strong>}
-    <span>Last update {new Date(row.seen_at).toLocaleTimeString()}</span>
+    <span className="font-medium tabular-nums">Active time {activeTime(row.active_seconds)}</span><span>Last update {new Date(row.seen_at).toLocaleTimeString()}</span>
    </div>;
   })}
  </section>;

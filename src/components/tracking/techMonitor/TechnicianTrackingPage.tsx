@@ -1,4 +1,5 @@
-import {DispatcherRoster} from './DispatcherRoster';
+import {activeTime} from './activeTime';
+import {DispatcherRoster,type Row} from './DispatcherRoster';
 import {useShifts,batteryText} from './ShiftPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Search, Wifi, WifiOff } from 'lucide-react';
@@ -26,6 +27,9 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
 
   const { locations:legacy, status, loaded, error } = useLatestLocations();
   const {locations,readings,panel}=useShifts(legacy);
+  const [connected,setConnected]=useState<Row[]>([]);
+  const times=new Map(connected.map(r=>[normEid(r.employee_id),r.active_seconds] as const));
+  const duration=(id:string)=>activeTime(times.get(id)??readings.get(id)?.active_seconds);
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 15_000); return () => clearInterval(t); }, []);
 
@@ -68,8 +72,8 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   const selectedTech = selected ? technicians.find(t => normEid(t.employeeId) === selected) : null;
   if (selectedTech) {
     return (
-      <div className="space-y-4"><DispatcherRoster key="dispatcher" people={technicians} select={setSelected} /><React.Fragment key="readings">{panel}</React.Fragment><TechnicianDashboard
-        reading={readings.get(selected!)}
+      <div className="space-y-4"><DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} /><React.Fragment key="readings">{panel}</React.Fragment><TechnicianDashboard
+        activeDuration={duration(selected!)} reading={readings.get(selected!)}
         tech={selectedTech}
         techIds={idsFor(selected!)}
         location={locations.get(selected!)}
@@ -86,7 +90,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
         <h1 className="text-xl font-bold text-slate-900">Session Tracking</h1>
         <p className="text-sm text-slate-600">Select an active technician for their dashboard. Use a private shift code below for GPS and phone battery.</p>
       </header>
-      <DispatcherRoster key="dispatcher" people={technicians} select={setSelected} />
+      <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
       <React.Fragment key="readings">{panel}</React.Fragment>
     </div>
   );
@@ -109,7 +113,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
 
       {error && <div className="text-xs rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2">Could not load locations: {error}</div>}
 
-      <DispatcherRoster key="dispatcher" people={technicians} select={setSelected} />
+      <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
       <React.Fragment key="readings">{panel}</React.Fragment>
       {/* Summary chips */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -163,6 +167,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
                 </div>
                 <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${FRESHNESS_STYLE[r.f].badge}`}>{FRESHNESS_STYLE[r.f].label}</span>
               </div>
+              <div className="mt-2 font-medium text-xs tabular-nums">Active time · {duration(r.eid)}</div>
               <div className="mt-2 font-medium text-xs">{batteryText(readings.get(r.eid))}</div>
               <div className="mt-3 text-xs text-slate-600">{describeFreshness(r.loc?.updated_at)}</div>
               <div className="mt-1 text-xs text-slate-400">
@@ -181,7 +186,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
             <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-4 py-2">Technician</th><th className="text-left px-4 py-2">City</th>
-                <th className="text-left px-4 py-2">Battery</th><th className="text-left px-4 py-2">Location status</th><th className="text-left px-4 py-2">Centre</th>
+                <th className="text-left px-4 py-2">Active time</th><th className="text-left px-4 py-2">Battery</th><th className="text-left px-4 py-2">Location status</th><th className="text-left px-4 py-2">Centre</th>
                 <th className="text-right px-4 py-2">Assigned</th><th className="text-right px-4 py-2">Pending</th>
               </tr>
             </thead>
@@ -189,7 +194,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
               {rows.map(r => (
                 <tr key={r.t.id} onClick={() => setSelected(r.eid)} className="border-t border-slate-100 cursor-pointer hover:bg-blue-50/40">
                   <td className="px-4 py-2"><div className="font-medium text-slate-900">{r.t.name}</div><div className="text-xs text-slate-400">{r.eid}</div></td>
-                  <td className="px-4 py-2">{r.t.city}</td><td className="px-4 py-2">{batteryText(readings.get(r.eid))}</td>
+                  <td className="px-4 py-2">{r.t.city}</td><td className="px-4 py-2 tabular-nums">{duration(r.eid)}</td><td className="px-4 py-2">{batteryText(readings.get(r.eid))}</td>
                   <td className="px-4 py-2">
                     <span className="inline-block w-2 h-2 rounded-full mr-2" style={{ background: FRESHNESS_STYLE[r.f].color }} />
                     <span className="text-xs">{describeFreshness(r.loc?.updated_at)}</span>

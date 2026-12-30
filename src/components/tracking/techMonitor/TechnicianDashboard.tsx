@@ -31,6 +31,7 @@ interface VisitRow {
 }
 
 interface Props {
+  activeDuration?:string;
   reading?:Reading;
   tech: Technician;
   /** Every internal id that maps to this employee (duplicate records are merged). */
@@ -55,7 +56,7 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, reading, technicians, onSelect, onBack }) => {
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, activeDuration, reading, technicians, onSelect, onBack }) => {
   const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
@@ -225,6 +226,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <Field label="City / zone" value={`${tech.city}${tech.zone ? ` / ${tech.zone}` : ''}`} />
             <Field label="Vendor" value={tech.vendor || '—'} muted={!tech.vendor} />
             <Field label="Roster status" value={tech.status} />
+            <Field label="Active time" value={activeDuration ?? '—'} />
             <Field label="Today's attendance" value={todayAttendance ? todayAttendance.status : 'Not marked'} muted={!todayAttendance} />
             <Field label="Current centre" value={currentCentre ?? (lastKnownCentre ? `Last known near ${lastKnownCentre}` : '—')} muted={!currentCentre && !lastKnownCentre} />
             <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
@@ -456,6 +458,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <Field label="Completed cases" value={done.length} />
           <Field label="Pending cases" value={open.length} />
           <Field label="Completion rate" value={tickets.length ? `${Math.round((done.length / tickets.length) * 100)}%` : '—'} muted={!tickets.length} />
+          <Field label="Active time" value={activeDuration ?? '—'} />
           <Field label="Attendance records" value={attendance.length} />
           <Field label="Present days" value={attendance.filter(a => a.status === 'Present').length} />
           <Field label="Response / repair time" value={UNAVAILABLE} muted />
