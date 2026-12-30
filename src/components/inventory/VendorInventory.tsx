@@ -46,7 +46,7 @@ function Vendor(){
        if(!live)return;
        if(error)throw error;
        set(data);msg(data?'':'No snapshot found. Check the sync or selected date.');
-     }catch{if(live){set(null);msg(sheet?'Cannot read the linked sheet. Check link access and inventory tab names, or use the private sync option.':'Cannot load inventory. Check the read key, database setup and connection.')}}
+     }catch(err){if(live){set(null);msg(sheet?'Google Sheets import failed. '+(err instanceof Error?err.message:'Check link access.'):'Cannot load inventory. Check the read key, database setup and connection.')}}
      finally{busy=false}
    }
    load();const timer=setInterval(load,sheet?300000:60000);
@@ -77,7 +77,7 @@ function Vendor(){
  return <section className="space-y-4 text-slate-800">
  <div className="flex flex-wrap items-center gap-3"><h2 className="font-bold text-xl mr-auto">City inventory</h2>
  {!sheet&&<label>Snapshot (IST) <input type="date" className={field} value={archive} onChange={e=>{set(null);date(e.target.value)}}/></label>}
- <button className={field} onClick={()=>reload(refresh+1)}>Refresh</button>
+ <button className={field} onClick={()=>reload(refresh+1)}>{sheet?'Refresh sheet':'Refresh'}</button>
  <button className={field} onClick={()=>{localStorage.removeItem('fleet.vendorSheet');connect('');key('');set(null);msg('')}}>{sheet?'Disconnect':'Lock'}</button></div>
  {!feed?<p>{message||'Loading inventory…'}</p>:<>
  <p className={archive||stale?'text-amber-800':'text-emerald-700'}>{archive?'Historical snapshot':stale?'Sync overdue':'Last sync'} · {new Date(feed.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST · Usage over {feed.data.days} days</p>
