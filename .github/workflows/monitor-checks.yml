@@ -25,4 +25,4 @@ jobs:
       - run: node_modules/.bin/tsx tests/shift-stats.test.mts
       - run: npm run build
       - run: npm run lint
-      - run: npm install --prefix tests --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/monitor-db.mjs
+      - run: npm install --prefix tests --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/monitor-db.mjs && node tests/console.mjs

@@ -5,7 +5,7 @@ import {splitSpares} from './inventoryLogic';
 
 type Stock={city:string;code:string;name:string;hand:number|null;incoming:number|null;issue:string};
 const key=(x?:string)=>(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const aliases:Record<string,string>={bengaluru:'bangalore',delhi:'delhincr',gurgaon:'delhincr',gurugram:'delhincr',noida:'delhincr',faridabad:'delhincr',ghaziabad:'delhincr',chandigarh:'tricitypunjab',mohali:'tricitypunjab',panchkula:'tricitypunjab',tricity:'tricitypunjab'};
+const aliases:Record<string,string>={haryana:'delhincr',bengaluru:'bangalore',delhi:'delhincr',gurgaon:'delhincr',gurugram:'delhincr',noida:'delhincr',faridabad:'delhincr',ghaziabad:'delhincr',chandigarh:'tricitypunjab',mohali:'tricitypunjab',panchkula:'tricitypunjab',tricity:'tricitypunjab'};
 const cityKey=(s?:string)=>aliases[key(s)]||key(s);
 const families:Record<string,RegExp>={
  battery:/^battery\s+\d/i,motor:/^motor\s/i,controller:/^controller\b/i,
