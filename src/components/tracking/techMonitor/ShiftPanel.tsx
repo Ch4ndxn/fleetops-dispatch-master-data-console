@@ -44,7 +44,9 @@ export function useShifts(base:Map<string,LatestLocation>) {
       let offline=false;
       await Promise.all(codes.map(async code=>{
         try {
-          const {data,error}=await client.rpc('fleet_timed_read',{p_view:code});
+          let {data,error}=await client.rpc('fleet_timed_read',{p_view:code});
+          // Older databases only have the original function the dispatcher file uses.
+          if(error && error.code!=='42501') ({data,error}=await client.rpc('fleet_share_read',{p_view:code}));
           if(error) throw error;
           if(data?.[0]) next[code]=data[0];
         } catch { offline=true; }

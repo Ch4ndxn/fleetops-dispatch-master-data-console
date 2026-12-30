@@ -29,7 +29,8 @@ export function DispatcherRoster({people,select,onRows}:{onRows:(rows:Row[])=>vo
    const abort=new AbortController();
    const timeout=window.setTimeout(()=>abort.abort(),20000);
    try{
-    const {data,error}=await client.rpc('fleet_timed_roster',{p_key:key}).abortSignal(abort.signal);
+    let {data,error}=await client.rpc('fleet_timed_roster',{p_key:key}).abortSignal(abort.signal);
+    if(error && error.code!=='42501') ({data,error}=await client.rpc('fleet_dispatch_roster',{p_key:key}).abortSignal(abort.signal));
     if(stopped)return;
     if(error?.code==='42501'){
      setKey('');setRows([]);setChecked('');setNotice('Access denied. Select a valid dispatcher file.');return;
