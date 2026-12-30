@@ -135,7 +135,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
 
       <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
       <React.Fragment key="readings">{panel}</React.Fragment>
-      <div className="text-xs text-slate-600">{openStatus==='active'?'Phone battery, charging status, and GPS load automatically from the open feed (last known reading shown even when delayed or offline).':'Checking phone readings. The dashboard refreshes automatically.'}</div>
+      <div className="text-xs text-slate-600">{openStatus==='active'?'Phone battery, charging status, and GPS load automatically from the open feed (last known reading shown even when delayed or offline).':'Phone activity · Live within 45 seconds, delayed up to 5 minutes. GPS is shown separately. Unlock the dispatcher roster above to include Android check-ins.'}</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {(['live', 'delayed', 'stale', 'offline', 'none'] as Freshness[]).map(id => (
           <button key={id} onClick={() => setFresh(fresh === id ? 'all' : id)}

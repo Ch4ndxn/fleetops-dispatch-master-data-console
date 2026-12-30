@@ -54,14 +54,14 @@ export function useHistoryAccess(){
   <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{key && key!=='staff7'?'Legacy 24-hour history':'Last 7 days · staff history'}</h2>
    {key && <button className="text-sm underline" onClick={()=>lock()}>Lock history</button>}
   </div>
-  <p className="text-sm text-slate-600">Seven-day history starts with enabled shift sharing on Android 1.0.9 or later. Live readings are shown separately.</p>
+  <p className="text-sm text-slate-600">Android 1.0.9 saves opted-in shift readings for seven days. Sign in under Spare Inventory with your authorized staff email.</p>
   {!key && <>
    <p className="text-sm">For older Android 1.0.8 shifts only, use the private history file for the last 24 hours.</p>
    <input type="file" accept=".json" className="w-full text-sm" aria-label="Choose private history file" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void unlock(f);}}/>
   </>}
   {!key && <button className="text-sm underline" onClick={()=>setKey('staff7')}>Check staff access</button>}
   {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
-  {allowed && <p className="text-sm text-emerald-800">{saved.length ? 'History available for '+saved.length+' technicians' : 'No saved history in this period. Check the latest phone readings separately.'}</p>}
+  {allowed && <p className="text-sm text-emerald-800">History unlocked · {saved.length} technicians with saved updates</p>}
   {allowed && saved.map(row=>{
    const gps=Number.isFinite(row.lat)&&Number.isFinite(row.lng)&&row.fix_at;
    const stamp=(v:string)=>new Date(v).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'medium'});

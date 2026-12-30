@@ -1,5 +1,5 @@
 import {createRoot} from 'react-dom/client';
-
+import App from './App.tsx';
 import './index.css';
 
 // ── Hash-based routing for field technician tracker ───────────────
@@ -11,12 +11,10 @@ import './index.css';
 // Tech tracking page: https://your-app.com/#/track
 //                     https://your-app.com/#/track?eid=EMP001
 
-if (window.location.hash === '#/operations') {
-  import('./ShiftTotals').then(({ShiftTotals}) => createRoot(document.getElementById('root')!).render(<ShiftTotals />));
-} else if (window.location.hash.startsWith('#/track')) {
+if (window.location.hash.startsWith('#/track')) {
   import('./components/tracking/TechTrackerPage').then(({ TechTrackerPage }) => {
     createRoot(document.getElementById('root')!).render(<TechTrackerPage />);
   });
 } else {
-  import('./App.tsx').then(({default:App}) => createRoot(document.getElementById('root')!).render(<App />));
+  createRoot(document.getElementById('root')!).render(<App />);
 }
