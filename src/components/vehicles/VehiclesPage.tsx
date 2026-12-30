@@ -22,6 +22,7 @@ interface Vehicle {
   // derived / optional
   actualNo?: string;
   deployedMonth?: string;
+  contractStart?: string;
   brand?: string;
   hasMismatch?: boolean;
   noContract?: boolean;
@@ -87,7 +88,7 @@ export function VehiclesPage() {
     const monthCount: Record<string, number> = {};
     VEHICLES.forEach(v => {
       cityCount[v.city] = (cityCount[v.city] || 0) + 1;
-      monthCount[v.deployedMonth] = (monthCount[v.deployedMonth] || 0) + 1;
+      if (v.deployedMonth) monthCount[v.deployedMonth] = (monthCount[v.deployedMonth] || 0) + 1;
     });
     return {
       total: VEHICLES.length,

@@ -498,7 +498,7 @@ function LeafletMapView({ plans }: { plans: TechnicianRoutePlan[] }) {
 
     // Dynamically load Leaflet JS
     const loadLeaflet = async () => {
-      if (!(window as Record<string, unknown>).L) {
+      if (!(window as Window & { L?: unknown }).L) {
         await new Promise<void>((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -541,7 +541,7 @@ function LeafletMapView({ plans }: { plans: TechnicianRoutePlan[] }) {
           iconSize: [24, 24],
           iconAnchor: [12, 12],
         });
-        L.marker([plan.startLat, plan.startLng], { icon: homeIcon })
+        L.marker([plan.startLat, plan.startLng] as [number,number], { icon: homeIcon })
           .addTo(map)
           .bindPopup(`<strong>${plan.technicianName}</strong><br/>${plan.employeeId}<br/>Base`);
         allLatLngs.push([plan.startLat, plan.startLng]);

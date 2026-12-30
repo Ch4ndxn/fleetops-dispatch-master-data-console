@@ -207,7 +207,7 @@ export const LiveTrackingPage: React.FC = () => {
       if (!plan.stops.length) return;
       const color = ROUTE_COLORS[pi % ROUTE_COLORS.length];
       const path: [number, number][] = [
-        [plan.startLat, plan.startLng],
+        [plan.startLat, plan.startLng] as [number,number],
         ...plan.stops.map(s => [s.latitude, s.longitude] as [number, number]),
       ].filter(([la, ln]) => la && ln);
       if (path.length > 1)
