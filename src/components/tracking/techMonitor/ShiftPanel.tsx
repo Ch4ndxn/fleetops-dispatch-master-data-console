@@ -62,20 +62,6 @@ export function useShifts(base:Map<string,LatestLocation>) {
     void poll();
     return ()=>{cancelled=true;window.clearTimeout(timer);};
   },[codes]);
-  const [open,setOpen]=useState<Reading[]>([]);
-  useEffect(()=>{
-    const client=supabase; if(!client)return;
-    let stop=false,timer:number;
-    const poll=async()=>{
-      try{
-        const {data,error}=await client.rpc('fleet_open_latest');
-        if(!stop)setOpen(!error&&Array.isArray(data)?data:[]);
-      }catch{if(!stop)setOpen([]);}
-      if(!stop)timer=window.setTimeout(poll,5000);
-    };
-    void poll();
-    return ()=>{stop=true;window.clearTimeout(timer);};
-  },[]);
   const readings=new Map<string,Reading>();
   const locations=new Map(base);
   const addLocation=(row:Reading)=>{
@@ -93,12 +79,6 @@ export function useShifts(base:Map<string,LatestLocation>) {
     readings.set(key,row);
     addLocation(row);
   }
-  for(const row of open){
-    const key=normEid(row.employee_id);
-    const old=readings.get(key);
-    if(!old||Date.parse(row.seen_at)>Date.parse(old.seen_at))readings.set(key,{...row,active_seconds:old?.active_seconds});
-    addLocation(row);
-  }
   const selectedCount=readings.size;
   if(allowed)for(const row of saved){
     const key=normEid(row.employee_id);
@@ -110,7 +90,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
   }
   const panel=<>{access}<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <h2 className="font-semibold">Private shift readings</h2>
-    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
+    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. Live includes recent phone updates even when GPS is private.'}</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
@@ -135,4 +115,5 @@ export function useShifts(base:Map<string,LatestLocation>) {
   </section></>;
   return {locations,readings,panel,allowed,historyKey};
 }
+
 

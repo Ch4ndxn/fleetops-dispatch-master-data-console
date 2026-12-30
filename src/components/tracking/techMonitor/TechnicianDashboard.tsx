@@ -1,3 +1,4 @@
+import {phoneStatus} from './phoneActivity';
 import {batteryText, type Reading} from './ShiftPanel';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { ArrowLeft, Phone, Navigation, Crosshair, History, ExternalLink } from 'lucide-react';
@@ -33,6 +34,7 @@ interface VisitRow {
 interface Props {
   historyAllowed?:boolean;
   historyKey?:string;
+  phoneSeen?:string;
   activeDuration?:string;
   reading?:Reading;
   tech: Technician;
@@ -58,7 +60,7 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, historyAllowed, historyKey, activeDuration, reading, technicians, onSelect, onBack }) => {
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, historyAllowed, historyKey, phoneSeen, activeDuration, reading, technicians, onSelect, onBack }) => {
   const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
@@ -94,8 +96,9 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
   }, [eid]);
 
   // ── Derived location facts ─────────────────────────────────────
-  const gpsStatus=reading?'Waiting for a GPS fix':'No GPS available';
-  const gpsHelp=reading?'Phone data is available. Check Android Location and precise location permission.':'Enter the current private shift code above, or unlock history for saved readings from consenting shifts. Live access expires after five minutes without an update.';
+  const phoneStyle=FRESHNESS_STYLE[phoneStatus(phoneSeen,location?.updated_at)];
+  const gpsStatus=phoneSeen&&!reading?'GPS private':reading?'Waiting for a GPS fix':'No GPS available';
+  const gpsHelp=phoneSeen&&!reading?'The phone is checking in. Enter the technician’s current shift code above to see GPS and battery, or unlock opted-in history.':reading?'Phone data is available. Check Android Location and precise location permission.':'Enter the current private shift code above, or unlock history for saved readings from consenting shifts. Live access expires after five minutes without an update.';
   const freshness = classifyFreshness(location?.updated_at);
   const style = FRESHNESS_STYLE[freshness];
   const nearest = useMemo(() => {
@@ -200,8 +203,8 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <div className="text-lg font-bold text-slate-900">{tech.name}</div>
           <div className="text-xs text-slate-500">{eid} · {tech.city}{tech.zone ? ` · ${tech.zone}` : ''}{tech.vendor ? ` · ${tech.vendor}` : ''}</div>
         </div>
-        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${style.badge}`}>
-          {location?describeFreshness(location.updated_at):gpsStatus}
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${phoneSeen?phoneStyle.badge:style.badge}`}>
+          {phoneSeen?phoneStyle.label+' · Phone update '+formatAgo(phoneSeen):location?describeFreshness(location.updated_at):gpsStatus}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {tech.phone && (
@@ -246,7 +249,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
             <Field label="Last GPS update" value={location ? `${formatDateTime(location.updated_at)} (${formatAgo(location.updated_at)})` : gpsStatus} muted={!location} />
             <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
-            <Field label="Battery" value={batteryText(reading)} muted={reading?.battery==null} />
+            <Field label="Battery" value={phoneSeen&&!reading?'Private · enter shift code':batteryText(reading)} muted={reading?.battery==null} />
             <Field label="Speed" value={UNAVAILABLE} muted />
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-2 gap-4 content-start">
@@ -270,8 +273,8 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
         <div className="space-y-3">
           {!location ? <>
             <div className="bg-white border rounded-xl p-4 grid gap-3 sm:grid-cols-2">
-              <Field label="Battery / charging" value={batteryText(reading)} />
-              <Field label="Phone update" value={reading?formatDateTime(reading.battery_at||reading.seen_at):'No accessible reading'} />
+              <Field label="Battery / charging" value={phoneSeen&&!reading?'Private · enter shift code':batteryText(reading)} />
+              <Field label="Phone update" value={reading?formatDateTime(reading.battery_at||reading.seen_at):phoneSeen?formatDateTime(phoneSeen):'No accessible reading'} />
             </div>
             <Empty title={gpsStatus} hint={gpsHelp} />
           </> : (
@@ -284,7 +287,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
                 <Field label="Elapsed" value={formatAgo(location.updated_at)} />
                 <Field label="Last known address" value={UNAVAILABLE} muted />
                 <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
-                <Field label="Battery / charging" value={batteryText(reading)} muted={reading?.battery==null} />
+                <Field label="Battery / charging" value={phoneSeen&&!reading?'Private · enter shift code':batteryText(reading)} muted={reading?.battery==null} />
                 <Field label="Speed" value={UNAVAILABLE} muted />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -462,7 +465,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <Field label="Device model" value={UNAVAILABLE} muted />
           <Field label="Android version" value={UNAVAILABLE} muted />
           <Field label="App version" value={UNAVAILABLE} muted />
-          <Field label="Battery %" value={batteryText(reading)} muted={reading?.battery==null} />
+          <Field label="Battery %" value={phoneSeen&&!reading?'Private · enter shift code':batteryText(reading)} muted={reading?.battery==null} />
           <Field label="Charging" value={reading?.charging==null?UNAVAILABLE:reading.charging?"Yes":"No"} muted={reading?.charging==null} />
           <Field label="GPS permission" value={UNAVAILABLE} muted />
           <Field label="Network" value={UNAVAILABLE} muted />
@@ -495,4 +498,5 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
     </div>
   );
 };
+
 
