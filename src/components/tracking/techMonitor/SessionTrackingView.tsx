@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { AttendanceRecord, Center, Technician, Ticket } from '../../../types';
 import { localDate } from '../../../lib/date';
-import { activeTime, getActivitySplit } from './activeTime';
+import { activeTime, getActivitySplit, hasSharedTotals } from './activeTime';
 import type { Reading } from './ShiftPanel';
 import {
   FRESHNESS_STYLE,
@@ -186,6 +186,9 @@ export const SessionTrackingView: React.FC<Props> = ({
             {openStatus === 'active'
               ? 'Live Android phone sessions, battery health, active duration, and center vs. travel time'
               : 'Waiting for open phone feed — use manual roster or shift codes below if needed'}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            {hasSharedTotals() ? 'Shared staff totals where available · Other times are browser estimates' : 'Times are browser estimates. Staff can sign in under Spare Inventory for shared totals.'}
           </p>
         </div>
         <div className="flex items-center gap-2">

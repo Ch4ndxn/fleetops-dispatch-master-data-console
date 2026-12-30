@@ -55,8 +55,9 @@ for each row execute function fleet_shift.record_activity();
 create function public.fleet_today_activity() returns table(employee_id text,center_s integer,travel_s integer,active_s integer)
 language sql stable security definer set search_path='' as $$
  select a.eid,a.center_s,a.travel_s,a.active_s from fleet_shift.daily_activity a
- where a.day=(now() at time zone 'Asia/Kolkata')::date and exists
+ where exists (select 1 from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null
+ and lower(u.email)='chandanchatterjee4455@gmail.com') and a.day=(now() at time zone 'Asia/Kolkata')::date and exists
  (select 1 from public.fleet_open_latest() f where upper(trim(f.employee_id))=a.eid);
 $$;
-revoke all on function public.fleet_today_activity() from public;
-grant execute on function public.fleet_today_activity() to anon,authenticated;
+revoke all on function public.fleet_today_activity() from public,anon;
+grant execute on function public.fleet_today_activity() to authenticated;

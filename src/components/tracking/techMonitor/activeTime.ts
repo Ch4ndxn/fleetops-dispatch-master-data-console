@@ -188,10 +188,23 @@ export function activeTime(seconds?: number | null) {
 type DailyTotals = {employee_id:string;center_s:number;travel_s:number;active_s:number};
 let totals = new Map<string,DailyTotals>();
 let totalsDay = '';
+let staffSession = '';
+export function hasSharedTotals(){ return totalsDay===localDate() && totals.size>0; }
+supabase?.auth.onAuthStateChange((_,session)=>{
+  if (staffSession && staffSession!==session?.user.id) {
+    totals.clear();
+    staffSession='';
+    window.location.reload();
+  }
+});
 export async function refreshActivity(signal:AbortSignal) {
   if (!supabase) return;
+  const {data:{session}}=await supabase.auth.getSession();
+  if (!session || signal.aborted) return;
+  staffSession=session.user.id;
   const {data,error}=await supabase.rpc('fleet_today_activity').abortSignal(signal);
-  if (signal.aborted || error || !Array.isArray(data)) return;
+  if (signal.aborted || session.user.id!==staffSession) return;
+  if(error || !Array.isArray(data)){ totals.clear(); return; }
   totalsDay=localDate();
   totals=new Map((data as DailyTotals[]).map(r=>[r.employee_id,r]));
 }
