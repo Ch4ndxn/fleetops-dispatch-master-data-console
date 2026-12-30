@@ -82,7 +82,7 @@ export interface AttendanceRecord {
 }
 
 // ─── Visit Log ────────────────────────────────────────────────────────────────
-export type VisitOutcome = 'Resolved' | 'Partial Fix' | 'Pending Spares' | 'Escalated' | 'No Access' | 'Revisit Needed';
+export type VisitOutcome = 'Arrived' | 'Resolved' | 'Partial Fix' | 'Pending Spares' | 'Escalated' | 'No Access' | 'Revisit Needed';
 
 export interface VisitLog {
   id: string;

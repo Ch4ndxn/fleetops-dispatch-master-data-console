@@ -1,5 +1,6 @@
 import {useHistoryAccess} from './HistoryAccess';
-import {activeTime} from './activeTime';
+import {activeTime, trackActiveSeconds, trackActivitySplit, refreshActivity} from './activeTime';
+import {getCenters} from '../../../services/storage';
 import React, {useEffect, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import type {LatestLocation} from './useLatestLocations';
@@ -34,8 +35,43 @@ export function useShifts(base:Map<string,LatestLocation>) {
     }catch{setStorageError(true);}
   },[remember,codes]);
   const [rows,setRows]=useState<Record<string,Reading>>({});
+  const [openRows,setOpenRows]=useState<Reading[]>([]);
+  const [openStatus,setOpenStatus]=useState<'idle'|'active'|'unavailable'|'error'>('idle');
   const [message,setMessage]=useState('');
   const [input,setInput]=useState('');
+  useEffect(()=>{
+    const client=supabase;
+    if(!client){setOpenRows([]);setOpenStatus('idle');return;}
+    let cancelled=false;
+    let timer:number|undefined;
+    const poll=async()=>{
+      const abort=new AbortController();
+      const timeout=window.setTimeout(()=>abort.abort(),15000);
+      try{
+        const [{data,error}]=await Promise.all([client.rpc('fleet_open_latest').abortSignal(abort.signal),refreshActivity(abort.signal)]);
+        if(cancelled)return;
+        if(error){
+          // Stop polling if open_live_locations.sql hasn't been run (or was revoked)
+          if(error.code==='PGRST202'||error.code==='42883'||error.code==='42501'){
+            setOpenRows([]);
+            setOpenStatus('unavailable');
+            return;
+          }
+          setOpenStatus('error');
+        }else if(Array.isArray(data)){
+          setOpenRows(data as Reading[]);
+          setOpenStatus('active');
+        }
+      }catch{
+        if(!cancelled)setOpenStatus('error');
+      }finally{
+        clearTimeout(timeout);
+      }
+      if(!cancelled)timer=window.setTimeout(poll,5000);
+    };
+    void poll();
+    return ()=>{cancelled=true;if(timer)window.clearTimeout(timer);};
+  },[]);
   useEffect(()=>{
     const client=supabase;
     if(!client || !codes.length) {setRows({});setMessage('');return;}
@@ -71,15 +107,34 @@ export function useShifts(base:Map<string,LatestLocation>) {
     if(previous && Date.parse(previous.updated_at)>=Date.parse(row.fix_at))return;
     locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
   };
-  for(const [code,row] of Object.entries(rows)){
-    if(!codes.includes(code) || Date.now()-Date.parse(row.seen_at)>300000) continue;
+  const centersForSplit = getCenters();
+  for(const row of openRows){
+    if(!row?.employee_id) continue;
     const key=normEid(row.employee_id);
     const old=readings.get(key);
-    if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at))continue;
-    readings.set(key,row);
+    const computedActive = row.active_seconds ?? trackActiveSeconds(key, row.seen_at);
+    if(row.lat!=null && row.lng!=null && row.fix_at){
+      trackActivitySplit(key, row.fix_at, row.lat, row.lng, centersForSplit);
+    }
+    if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at)) continue;
+    readings.set(key,{...row,active_seconds:computedActive??old?.active_seconds});
     addLocation(row);
   }
-  const selectedCount=readings.size;
+  let privateSelectedCount=0;
+  for(const [code,row] of Object.entries(rows)){
+    if(!codes.includes(code)) continue;
+    privateSelectedCount++;
+    const key=normEid(row.employee_id);
+    const old=readings.get(key);
+    if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at)){
+      if(row.active_seconds!=null && old.active_seconds==null){
+        readings.set(key,{...old,active_seconds:row.active_seconds});
+      }
+      continue;
+    }
+    readings.set(key,{...row,active_seconds:row.active_seconds??old?.active_seconds});
+    addLocation(row);
+  }
   if(allowed)for(const row of saved){
     const key=normEid(row.employee_id);
     const live=readings.get(key);
@@ -90,7 +145,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
   }
   const panel=<>{access}<details className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <summary className="font-semibold cursor-pointer">Optional individual shift code</summary>
-    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'Only needed for a live shift without shared history.'}</p>
+    <p className="text-sm">{privateSelectedCount} optional readings selected</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
@@ -113,7 +168,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     <label className="text-xs text-slate-600"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} /> Keep codes through refreshes in this tab. Leave off on shared computers.</label>
     {storageError && remember && <p>Tab storage unavailable. Re-enter codes after refreshing.</p>}
   </details></>;
-  return {locations,readings,panel,allowed,historyKey};
+  return {locations,readings,panel,allowed,historyKey,openStatus,openRows};
 }
 
 

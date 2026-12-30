@@ -14,7 +14,7 @@ export const FRESHNESS_THRESHOLDS_MS = {
 export const ROUTE_GAP_MS = 10 * 60_000;
 
 /** Default centre geofence radius (metres) used to label "inside centre". */
-export const GEOFENCE_RADIUS_M = 100;
+export const GEOFENCE_RADIUS_M = 200;
 
 export type Freshness = 'live' | 'delayed' | 'stale' | 'offline' | 'none';
 

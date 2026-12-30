@@ -20,6 +20,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { Center, Technician, TechnicianRoutePlan } from '../../types';
 import { Radio, Wifi, WifiOff, Copy, ExternalLink, MapPin } from 'lucide-react';
+import { activeTime, trackActiveSeconds, trackActivitySplit, refreshActivity } from './techMonitor/activeTime';
 
 // ── Types ────────────────────────────────────────────────────────
 interface LiveLocation {
@@ -29,6 +30,28 @@ interface LiveLocation {
   lng:         number;
   accuracy:    number|null;
   updated_at:  string;
+  battery?:    number | null;
+  charging?:   boolean | null;
+  seen_at?:    string | null;
+  active_seconds?: number | null;
+  at_center_seconds?: number | null;
+  traveling_seconds?: number | null;
+}
+
+interface OpenLatestRow {
+  employee_id: string;
+  battery:     number | null;
+  charging:    boolean | null;
+  lat:         number | null;
+  lng:         number | null;
+  accuracy:    number | null;
+  fix_at:      string | null;
+  seen_at:     string;
+}
+
+function formatBattery(battery?: number | null, charging?: boolean | null): string {
+  if (battery == null) return '';
+  return `${battery}%${charging ? ' · Charging' : charging === false ? ' · On battery' : ''}`;
 }
 
 // ── Constants ────────────────────────────────────────────────────
@@ -156,7 +179,16 @@ export const LiveTrackingPage: React.FC = () => {
         if (!data) return;
         setLiveLocations(prev => {
           const m = new Map(prev);
-          (data as LiveLocation[]).forEach(row => m.set(row.employee_id, row));
+          (data as LiveLocation[]).forEach(row => {
+            const key = row.employee_id?.trim().toUpperCase();
+            if (!key) return;
+            const existing = m.get(key);
+            if (existing && new Date(existing.updated_at).getTime() > new Date(row.updated_at).getTime()) {
+              m.set(key, { ...existing, tech_name: existing.tech_name || row.tech_name });
+            } else {
+              m.set(key, { ...existing, ...row, employee_id: key });
+            }
+          });
           return m;
         });
       });
@@ -170,11 +202,15 @@ export const LiveTrackingPage: React.FC = () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (payload: any) => {
           const row = (payload.new ?? payload.old) as LiveLocation;
-          if (!row?.employee_id) return;
+          const key = row?.employee_id?.trim().toUpperCase();
+          if (!key) return;
           setLiveLocations(prev => {
             const m = new Map(prev);
-            if (payload.eventType === 'DELETE') m.delete(row.employee_id);
-            else m.set(row.employee_id, row);
+            if (payload.eventType === 'DELETE') m.delete(key);
+            else {
+              const existing = m.get(key);
+              m.set(key, { ...existing, ...row, employee_id: key });
+            }
             return m;
           });
         }
@@ -186,6 +222,81 @@ export const LiveTrackingPage: React.FC = () => {
       });
 
     return () => { void supabase!.removeChannel(channel); };
+  }, []);
+
+  // ── Poll fleet_open_latest() for Android shifts (GPS + battery) ─
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const poll = async () => {
+      const abort = new AbortController();
+      const timeout = window.setTimeout(() => abort.abort(), 15_000);
+      try {
+        const [{data,error}]=await Promise.all([client.rpc('fleet_open_latest').abortSignal(abort.signal),refreshActivity(abort.signal)]);
+        if (cancelled) return;
+        if (error) {
+          if (error.code === 'PGRST202' || error.code === '42883' || error.code === '42501') return;
+        } else if (Array.isArray(data)) {
+          const rows = data as OpenLatestRow[];
+          setLiveLocations(prev => {
+            const m = new Map(prev);
+            for (const row of rows) {
+              const key = row.employee_id?.trim().toUpperCase();
+              if (!key) continue;
+              const existing = m.get(key);
+              const techName = getTechnicians().find(t => t.employeeId?.trim().toUpperCase() === key)?.name;
+              const hasFix = row.lat != null && row.lng != null && Boolean(row.fix_at);
+              const isNewerFix = hasFix && (!existing || new Date(row.fix_at!).getTime() >= new Date(existing.updated_at).getTime());
+              const activeSeconds = trackActiveSeconds(key, row.seen_at);
+              const split = hasFix ? trackActivitySplit(key, row.fix_at, row.lat, row.lng, getCenters()) : null;
+
+              if (isNewerFix) {
+                m.set(key, {
+                  employee_id: key,
+                  tech_name: techName || existing?.tech_name || key,
+                  lat: row.lat!,
+                  lng: row.lng!,
+                  accuracy: row.accuracy ?? existing?.accuracy ?? 0,
+                  updated_at: row.fix_at!,
+                  battery: row.battery,
+                  charging: row.charging,
+                  seen_at: row.seen_at,
+                  active_seconds: activeSeconds ?? existing?.active_seconds,
+                  at_center_seconds: split?.atCenterSeconds ?? existing?.at_center_seconds,
+                  traveling_seconds: split?.travelingSeconds ?? existing?.traveling_seconds,
+                });
+              } else if (existing) {
+                m.set(key, {
+                  ...existing,
+                  tech_name: techName || existing.tech_name || key,
+                  battery: row.battery,
+                  charging: row.charging,
+                  seen_at: row.seen_at,
+                  active_seconds: activeSeconds ?? existing.active_seconds,
+                  at_center_seconds: split?.atCenterSeconds ?? existing.at_center_seconds,
+                  traveling_seconds: split?.travelingSeconds ?? existing.traveling_seconds,
+                });
+              }
+            }
+            return m;
+          });
+        }
+      } catch {
+        // Retry on next interval
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!cancelled) timer = window.setTimeout(poll, 5_000);
+    };
+
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   // ── Build base map once ───────────────────────────────────────
@@ -219,10 +330,12 @@ export const LiveTrackingPage: React.FC = () => {
     routePlans.forEach((plan, pi) => {
       if (!plan.stops.length) return;
       const color = ROUTE_COLORS[pi % ROUTE_COLORS.length];
-      const path: [number, number][] = [
-        [plan.startLat, plan.startLng],
-        ...plan.stops.map(s => [s.latitude, s.longitude] as [number, number]),
-      ].filter(([la, ln]) => la && ln);
+      const path: [number, number][] = (
+        [
+          [plan.startLat, plan.startLng],
+          ...plan.stops.map(s => [s.latitude, s.longitude] as [number, number]),
+        ] as [number, number][]
+      ).filter(([la, ln]) => la && ln);
       if (path.length > 1)
         L.polyline(path, { color, weight: 2, opacity: 0.45, dashArray: '6 6' }).addTo(map);
     });
@@ -275,6 +388,14 @@ export const LiveTrackingPage: React.FC = () => {
                   <td style="font-weight:600">${mapText(loc.employee_id)}</td></tr>
               ${techInfo ? `<tr><td style="color:#64748b">Zone</td>
                   <td>${mapText(techInfo.zone || '—')}</td></tr>` : ''}
+              ${loc.battery != null ? `<tr><td style="color:#64748b">Battery</td>
+                  <td style="font-weight:600">${formatBattery(loc.battery, loc.charging)}</td></tr>` : ''}
+              ${loc.active_seconds != null ? `<tr><td style="color:#64748b">Active time</td>
+                  <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.active_seconds)}</td></tr>` : ''}
+              ${loc.at_center_seconds != null || loc.traveling_seconds != null ? `<tr><td style="color:#64748b">In center</td>
+                  <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.at_center_seconds ?? 0)}</td></tr>
+                  <tr><td style="color:#64748b">Traveling</td>
+                  <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.traveling_seconds ?? 0)}</td></tr>` : ''}
               <tr><td style="color:#64748b">Accuracy</td>
                   <td>±${Math.round(loc.accuracy ?? 0)} m</td></tr>
               <tr><td style="color:#64748b">Updated</td>
@@ -410,8 +531,19 @@ export const LiveTrackingPage: React.FC = () => {
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] space-y-0.5 text-slate-500">
-                      {batteries.get(loc.employee_id.toUpperCase())?.battery!=null && <div className="font-semibold">Battery · {batteries.get(loc.employee_id.toUpperCase())?.battery}%</div>}
+                      {loc.battery==null && batteries.get(loc.employee_id.toUpperCase())?.battery!=null && <div className="font-semibold">Battery · {batteries.get(loc.employee_id.toUpperCase())?.battery}%</div>}
                       <div><span className="text-slate-400">Updated:</span> {timeSince(loc.updated_at)}</div>
+                      {loc.battery != null && (
+                        <div><span className="text-slate-400">Battery:</span> {formatBattery(loc.battery, loc.charging)}</div>
+                      )}
+                      {loc.active_seconds != null && (
+                        <div><span className="text-slate-400">Active time:</span> <span className="tabular-nums font-medium">{activeTime(loc.active_seconds)}</span></div>
+                      )}
+                      {(loc.at_center_seconds != null || loc.traveling_seconds != null) && (
+                        <div className="tabular-nums">
+                          <span className="text-slate-400">In center:</span> {activeTime(loc.at_center_seconds ?? 0)} · <span className="text-slate-400">Traveling:</span> {activeTime(loc.traveling_seconds ?? 0)}
+                        </div>
+                      )}
                       <div><span className="text-slate-400">Accuracy:</span> ±{Math.round(loc.accuracy ?? 0)} m</div>
                       {plan && (
                         <div><span className="text-slate-400">Route:</span> {plan.stops.length} stops · {plan.totalDistanceKm} km</div>

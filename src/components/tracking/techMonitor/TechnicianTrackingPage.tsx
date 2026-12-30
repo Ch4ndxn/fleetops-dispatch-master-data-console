@@ -1,12 +1,13 @@
 import {phoneActivity,phoneStatus} from './phoneActivity';
-import {activeTime} from './activeTime';
+import {activeTime, getActivitySplit} from './activeTime';
 import {DispatcherRoster,type Row} from './DispatcherRoster';
 import {useShifts,batteryText} from './ShiftPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Search, Wifi, WifiOff } from 'lucide-react';
-import { getCenters, getTechnicians, getTickets, subscribeToDataChanges } from '../../../services/storage';
+import { getAttendance, getCenters, getTechnicians, getTickets, subscribeToDataChanges } from '../../../services/storage';
 import { Technician } from '../../../types';
 import { TechnicianDashboard } from './TechnicianDashboard';
+import { SessionTrackingView } from './SessionTrackingView';
 import { useLatestLocations } from './useLatestLocations';
 import {
   FRESHNESS_STYLE, Freshness, GEOFENCE_RADIUS_M, classifyFreshness, dedupeTechnicians, describeFreshness, formatAgo, haversineM, normEid,
@@ -27,15 +28,15 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   const idsFor = (eid: string) => deduped.find(d => normEid(d.tech.employeeId) === eid)?.ids ?? [];
 
   const { locations:legacy, status, loaded, error } = useLatestLocations();
-  const {locations,readings,panel,allowed,historyKey}=useShifts(legacy);
+  const {locations,readings,panel,allowed,historyKey,openStatus,openRows}=useShifts(legacy);
   const [connected,setConnected]=useState<Row[]>([]);
   const now=Date.now();
   const phones=phoneActivity(connected,Array.from(readings.values()).filter(r=>!r.saved),now);
   const statusFor=(id:string)=>phoneStatus(phones.get(id)?.seen_at,locations.get(id)?.updated_at,now);
   const labelFor=(f:Freshness)=>f==='none'?'No signal':FRESHNESS_STYLE[f].label;
   const checkIn=(id:string)=>phones.get(id)?.seen_at;
-  const gpsText=(id:string,ts?:string)=>ts?'GPS · '+describeFreshness(ts):checkIn(id)&&!readings.get(id)?'GPS · check history access':'No GPS available';
-  const battery=(id:string)=>checkIn(id)&&!readings.get(id)?'Battery · check history access':batteryText(readings.get(id));
+  const gpsText=(id:string,ts?:string)=>ts?'GPS · '+describeFreshness(ts):checkIn(id)&&!readings.get(id)?'Waiting for GPS':'No GPS available';
+  const battery=(id:string)=>checkIn(id)&&!readings.get(id)?'Battery unavailable':batteryText(readings.get(id));
   const duration=(id:string)=>activeTime(phones.get(id)?.active_seconds??readings.get(id)?.active_seconds);
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 5_000); return () => clearInterval(t); }, []);
@@ -48,6 +49,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
 
   const tickets = useMemo(() => getTickets(), []);
   const centers = useMemo(() => getCenters().filter(c => c.latitude && c.longitude), []);
+  const attendance = useMemo(() => getAttendance(), [rawTechs]); // eslint-disable-line react-hooks/exhaustive-deps
   const cities = useMemo(() => Array.from(new Set(technicians.map(t => t.city).filter(Boolean))).sort(), [technicians]);
 
   const rows = useMemo(() => technicians
@@ -93,14 +95,24 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   }
 
   if (sessionsOnly) return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="text-xl font-bold text-slate-900">Session Tracking</h1>
-        <p className="text-sm text-slate-600">Select an active technician for their dashboard. Unlock 24-hour history once to show all opted-in GPS and battery readings.</p>
-      </header>
-      <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
-      <React.Fragment key="readings">{panel}</React.Fragment>
-    </div>
+    <SessionTrackingView
+      openStatus={openStatus}
+      openRows={openRows}
+      readings={readings}
+      technicians={technicians}
+      idsFor={idsFor}
+      centers={centers}
+      tickets={tickets}
+      attendance={attendance}
+      now={now}
+      onSelect={setSelected}
+      legacyPanels={
+        <>
+          <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
+          <React.Fragment key="readings">{panel}</React.Fragment>
+        </>
+      }
+    />
   );
 
   const counts = (id: Freshness) => technicians.filter(t => t.employeeId && statusFor(normEid(t.employeeId)) === id).length;
@@ -123,7 +135,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
 
       <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
       <React.Fragment key="readings">{panel}</React.Fragment>
-      <div className="text-xs text-slate-600">Phone activity · Live within 45 seconds, delayed up to 5 minutes. GPS is shown separately. Unlock the dispatcher roster above to include Android check-ins.</div>
+      <div className="text-xs text-slate-600">{openStatus==='active'?'Phone battery, charging status, and GPS load automatically from the open feed (last known reading shown even when delayed or offline).':'Phone activity · Live within 45 seconds, delayed up to 5 minutes. GPS is shown separately. Unlock the dispatcher roster above to include Android check-ins.'}</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {(['live', 'delayed', 'stale', 'offline', 'none'] as Freshness[]).map(id => (
           <button key={id} onClick={() => setFresh(fresh === id ? 'all' : id)}
@@ -177,6 +189,14 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
               </div>
               {checkIn(r.eid) && <div className="mt-2 text-xs">Phone update · {formatAgo(checkIn(r.eid))}</div>}
               <div className="mt-2 font-medium text-xs tabular-nums">Active time · {duration(r.eid)}</div>
+              {(() => {
+                const sp = getActivitySplit(r.eid);
+                return sp ? (
+                  <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    In center · {activeTime(sp.atCenterSeconds)} · Traveling · {activeTime(sp.travelingSeconds)}
+                  </div>
+                ) : null;
+              })()}
               <div className="mt-2 font-medium text-xs">{battery(r.eid)}</div>
               <div className="mt-3 text-xs text-slate-600">{gpsText(r.eid,r.loc?.updated_at)}</div>
               <div className="mt-1 text-xs text-slate-400">

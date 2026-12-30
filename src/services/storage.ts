@@ -260,7 +260,7 @@ export async function refreshFromDb(): Promise<void> {
       { table: 'tickets',     key: STORAGE_KEYS.TICKETS,     map: toTicket,   order: 'created_at',  asc: false, core: true },
       { table: 'attendance',  key: STORAGE_KEYS.ATTENDANCE,  map: toAtt,      order: 'date',        asc: false, core: true },
       { table: 'import_jobs', key: STORAGE_KEYS.IMPORT_JOBS, map: toJob,      order: 'uploaded_at', asc: false, core: false },
-      { table: 'visit_logs',  key: STORAGE_KEYS.VISIT_LOGS,  map: toVisitLog, order: 'created_at',  asc: false, core: false },
+      { table: 'visit_logs',  key: STORAGE_KEYS.VISIT_LOGS,  map: toVisitLog, order: 'visited_at',  asc: false, core: false },
     ];
     const results = await Promise.all(tables.map(t => db.from(t.table).select('*').order(t.order, { ascending: t.asc })));
     if (pendingWrites > 0) { pulling = false; setTimeout(refreshFromDb, 1500); return; } // a write started mid-pull
@@ -713,22 +713,25 @@ export function saveRoutePlans(plans: TechnicianRoutePlan[]): void {
 // VISIT LOGS  (localStorage + Supabase)
 // ─────────────────────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const toVisitLog = (r: any): VisitLog => ({
-  id: r.id,
-  ticketId: r.ticket_id,
-  technicianId: r.technician_id,
-  technicianName: r.technician_name,
-  employeeId: r.employee_id,
-  centerName: r.center_name,
-  vehicleNumber: r.vehicle_number,
-  visitDate: r.visit_date,
-  checkInTime: r.check_in_time ?? undefined,
-  checkOutTime: r.check_out_time ?? undefined,
-  outcome: r.outcome,
-  notes: r.notes ?? undefined,
-  createdAt: r.created_at,
-  updatedAt: r.updated_at,
-});
+const toVisitLog = (r: any): VisitLog => {
+  const ts = r.created_at ?? r.visited_at ?? new Date().toISOString();
+  return {
+    id: r.id,
+    ticketId: r.ticket_id,
+    technicianId: r.technician_id ?? r.employee_id ?? '',
+    technicianName: r.technician_name ?? r.tech_name ?? '',
+    employeeId: r.employee_id ?? '',
+    centerName: r.center_name ?? '',
+    vehicleNumber: r.vehicle_number ?? '',
+    visitDate: r.visit_date ?? localDate(new Date(ts)),
+    checkInTime: r.check_in_time ?? undefined,
+    checkOutTime: r.check_out_time ?? undefined,
+    outcome: r.outcome ?? (r.action === 'completed' ? 'Resolved' : 'Arrived'),
+    notes: r.notes ?? undefined,
+    createdAt: ts,
+    updatedAt: r.updated_at ?? ts,
+  };
+};
 const fromVisitLog = (v: VisitLog) => ({
   id: v.id,
   ticket_id: v.ticketId,
