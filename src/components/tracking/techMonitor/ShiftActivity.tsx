@@ -21,7 +21,7 @@ export function ShiftActivity({reading:r,centers}:{reading:Reading;centers:Cente
     {!!alerts.length && <p className="text-amber-800">{alerts.join(' · ')}</p>}
     {!points.length ? <p>Waiting for a route sample with accuracy within 50 m.</p> : <>
       <p>{formatDistance(route.distanceM)} recorded · {minutes(stats.moving)} moving outside centres · {minutes(stats.stationary)} stationary outside · {minutes(stats.dwell)} at centres</p>
-      <TechMap segments={route.segments} height={220}/>
+      <TechMap segments={route.segments} focusToken={points.length} marker={points.length===1?{lat:points[0].lat,lng:points[0].lng,color:"#0f766e",label:"First sample"}:null} height={220}/>
       <p className="text-xs text-slate-500">Estimates from up to 720 samples. Time gaps over 3 minutes and crossing intervals are excluded from duration totals. Presence does not confirm a repair.</p>
       <ol className="max-h-44 overflow-auto">{stats.events.reverse().map((e,i)=><li key={i}>{new Date(e.time).toLocaleTimeString()} · {e.text}</li>)}</ol>
     </>}

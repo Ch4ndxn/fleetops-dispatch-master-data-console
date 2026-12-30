@@ -1,3 +1,4 @@
+import {ShiftSpares} from './ShiftSpares';
 import {ShiftActivity} from './ShiftActivity';
 import {batteryText, type Reading} from './ShiftPanel';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
@@ -429,15 +430,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
       })()}
 
       {/* ── Spare Bag ── */}
-      {tab === 'Spare Bag' && (
-        <section className="bg-white p-4 rounded-xl border space-y-2">
-          <h3 className="font-bold">Spare demand · open cases</h3>
-          <p className="text-xs">Ticket requests only. Issued stock and consumption are unverified.</p>
-          {!open.some(t=>t.affectedSpare || t.status==='Pending Spares') && <p>No spare requests recorded.</p>}
-          {open.filter(t=>t.affectedSpare || t.status==='Pending Spares').map(t=>
-            <div key={t.id} className="border-t py-2 text-sm">{t.ticketId} · {t.centerName} · {t.vehicleNumber} · <strong>{t.affectedSpare || 'Part not specified'}</strong> · {t.status}</div>)}
-        </section>
-      )}
+      {tab === 'Spare Bag' && <ShiftSpares tickets={open}/>}
 
       {/* ── Device Health ── */}
       {tab === 'Device Health' && (
