@@ -8,7 +8,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { DC_POC_DATA } from './dcPocData';
 import { Phone, X, User, Building2, ExternalLink } from 'lucide-react';
 
-function findPoc(centerName: string) {
+export function findPoc(centerName: string) {
   if (!centerName) return null;
   const norm = centerName.trim().toLowerCase();
   // 1. exact match
