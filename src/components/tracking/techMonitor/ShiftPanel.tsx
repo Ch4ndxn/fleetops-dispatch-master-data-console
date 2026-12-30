@@ -16,7 +16,7 @@ export function batteryText(row?: Reading) {
 }
 
 export function useShifts(base:Map<string,LatestLocation>) {
-  const {access,allowed,saved}=useHistoryAccess();
+  const {access,allowed,saved,historyKey}=useHistoryAccess();
   const cacheKey='fleetops.selectedShifts.v1';
   const [codes,setCodes]=useState<string[]>(()=>{
     try {
@@ -113,6 +113,6 @@ export function useShifts(base:Map<string,LatestLocation>) {
     <label className="text-xs text-slate-600"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} /> Keep codes through refreshes in this tab. Leave off on shared computers.</label>
     {storageError && remember && <p>Tab storage unavailable. Re-enter codes after refreshing.</p>}
   </section></>;
-  return {locations,readings,panel,allowed};
+  return {locations,readings,panel,allowed,historyKey};
 }
 

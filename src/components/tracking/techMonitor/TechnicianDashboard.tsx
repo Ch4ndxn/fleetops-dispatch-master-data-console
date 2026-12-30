@@ -32,6 +32,7 @@ interface VisitRow {
 
 interface Props {
   historyAllowed?:boolean;
+  historyKey?:string;
   activeDuration?:string;
   reading?:Reading;
   tech: Technician;
@@ -57,7 +58,7 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, historyAllowed, activeDuration, reading, technicians, onSelect, onBack }) => {
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, historyAllowed, historyKey, activeDuration, reading, technicians, onSelect, onBack }) => {
   const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
@@ -94,7 +95,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
   // ── Derived location facts ─────────────────────────────────────
   const gpsStatus=reading?'Waiting for a GPS fix':'No GPS available';
-  const gpsHelp=reading?'Phone data is available. Check Android Location and precise location permission.':'Enter the current private shift code above, or sign in for saved readings from consenting shifts. Live access expires after five minutes without an update.';
+  const gpsHelp=reading?'Phone data is available. Check Android Location and precise location permission.':'Enter the current private shift code above, or unlock history for saved readings from consenting shifts. Live access expires after five minutes without an update.';
   const freshness = classifyFreshness(location?.updated_at);
   const style = FRESHNESS_STYLE[freshness];
   const nearest = useMemo(() => {
@@ -143,9 +144,9 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
     const lo = new Date(`${from}T${startT}:00`).toISOString();
     const hi = new Date(`${to}T${endT}:59`).toISOString();
     if(lo>hi){setHistState('error');setHistMsg('Choose a valid date range.');return;}
-    if(historyAllowed){
-      const {data,error}=await supabase.rpc('fleet_history_read',{p_employee:eid,p_from:lo,p_to:hi});
-      if(error||!Array.isArray(data)){setHist([]);setHistState('error');setHistMsg('Check manager access and reload.');return;}
+    if(historyAllowed && historyKey){
+      const {data,error}=await supabase.rpc('fleet_history_key_read',{p_key:historyKey,p_employee:eid,p_from:lo,p_to:hi});
+      if(error||!Array.isArray(data)){setHist([]);setHistState('error');setHistMsg('Check history access and reload.');return;}
       if(data.length){
         setHist(data);setTruncated(false);setHistState('ok');setFocusToken(t=>t+1);return;
       }
@@ -163,7 +164,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
     setTruncated((data?.length ?? 0) >= HIST_LIMIT);
     setHistState('ok');
     setFocusToken(t => t + 1);
-  }, [eid, from, to, startT, endT,historyAllowed]);
+  }, [eid, from, to, startT, endT,historyAllowed,historyKey]);
 
   useEffect(() => { if (tab === 'Route History') void loadHistory(); /* eslint-disable-next-line */ }, [tab, eid]);
   const minute=Math.floor(Date.now()/60000);
@@ -324,7 +325,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <button onClick={() => void loadHistory()} className="text-xs px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Load route</button>
           </div>
 
-          <p className="text-xs text-slate-600">{historyAllowed?'Shows opted-in Android fixes from the past 24 hours. If none are available, web tracker records are shown.':'Sign in above for opted-in Android history. Only web tracker records are shown here.'}</p>
+          <p className="text-xs text-slate-600">{historyAllowed?'Shows opted-in Android fixes from the past 24 hours. If none are available, web tracker records are shown.':'Unlock history above for opted-in Android history. Only web tracker records are shown here.'}</p>
           {histState === 'loading' && <Empty title="Loading recorded route…" />}
           {histState === 'missing' && (
             <Empty title="Route history is not enabled yet"
@@ -332,7 +333,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           )}
           {histState === 'error' && <Empty title="Could not load route history" hint={histMsg} />}
           {histState === 'ok' && route.points === 0 && (
-            <Empty title="No recorded location data for this period" hint="Android routes require manager sign-in and the technician’s history opt-in. Earlier private shifts cannot be reconstructed." />
+            <Empty title="No recorded location data for this period" hint="Android routes require a private history file and the technician’s history opt-in. Earlier private shifts cannot be reconstructed." />
           )}
           {histState === 'ok' && route.points > 0 && (
             <>
