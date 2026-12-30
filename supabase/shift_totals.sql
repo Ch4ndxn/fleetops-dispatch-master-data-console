@@ -22,6 +22,7 @@ language sql stable security definer set search_path='' as $$
  )
  select jsonb_build_object(
  'online', count(*),
+ 'recent',(select count(distinct employee_id) from fleet_shift.latest where not ended and seen_at between now()-interval '24 hours' and now()),
  'gps',case when count(*)>=5 then count(*) filter(where fix_at>=now()-interval '5 minutes') end,
  'low',case when count(battery)>=5 then count(*) filter(where battery between 0 and 19) end,
  'charging',case when count(charging)>=5 then count(*) filter(where charging) end,

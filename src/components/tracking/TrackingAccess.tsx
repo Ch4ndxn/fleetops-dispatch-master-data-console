@@ -1,3 +1,4 @@
+import {ShiftTotals} from '../../ShiftTotals';
 import React,{useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import type {Session} from '@supabase/supabase-js';
@@ -36,8 +37,7 @@ export function TrackingAccess({session,children}:{session:Session|null|undefine
   },[session?.user.id,retry]);
   if(!supabase)return <p>Tracking database is unavailable.</p>;
   if(session===undefined||session&&status==='checking')return <p role="status">Checking staff access…</p>;
-  if(!session)return <section className="mx-auto my-8 max-w-xl rounded-2xl border bg-white p-6 shadow-sm space-y-4">
-    <h1 className="font-semibold text-xl">Sign in to see technician readings</h1>
+  if(!session)return <><ShiftTotals embedded/><details className="mt-5 rounded-xl border bg-white p-4 space-y-3"><summary className="cursor-pointer font-medium">Staff access for individual readings</summary>
     <p className="text-sm text-slate-600">Use your authorized staff email for GPS, battery and shift history. Open the email link in this browser. No shift code is required.</p>
     <form className="flex flex-wrap gap-2" onSubmit={async e=>{
       e.preventDefault();if(!supabase||busy)return;
@@ -52,13 +52,13 @@ export function TrackingAccess({session,children}:{session:Session|null|undefine
     </form>
     <p role="status" className="text-sm">{message}</p>
     <a className="text-blue-700 underline text-sm" href="/#/operations" target="_blank" rel="noreferrer">View public operations totals</a>
-  </section>;
+  </details></>;
   return <>
     <div className="mb-4 flex flex-wrap items-center gap-3 bg-white border rounded-xl p-3 text-sm">
       <span className="grow">{status==='allowed'?'Staff access verified · '+session.user.email:status==='denied'?'This account does not have tracking access. Sign out and use your authorized staff email.':'Unable to verify staff access.'}</span>
       {status==='error'&&<button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button>}
       <button className="underline" onClick={()=>void supabase?.auth.signOut({scope:'local'})}>Sign out</button>
     </div>
-    {status==='allowed'&&children}
+    {status==='allowed'?children:<ShiftTotals embedded/>}
   </>;
 }
