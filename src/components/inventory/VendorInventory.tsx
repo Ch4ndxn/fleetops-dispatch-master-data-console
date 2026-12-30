@@ -1,3 +1,4 @@
+import {sheetFeed} from './sheetFeed';
 import React,{useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {InventoryPage} from './InventoryPage';
@@ -24,30 +25,48 @@ export default function VendorInventory(){
 }
 
 function Vendor(){
+ const [sheet,connect]=useState(()=>localStorage.getItem('fleet.vendorSheet')||'');
  const [token,key]=useState(''),[archive,date]=useState(''),[refresh,reload]=useState(0);
  const [feed,set]=useState<Feed|null>(null),[message,msg]=useState('');
  const [city,choose]=useState(''),[q,search]=useState(''),[mode,filter]=useState('Reorder');
  useEffect(()=>{
-   if(!token)return;
+   if(!token&&!sheet)return;
    let live=true, busy=false;
    async function load(){
-     if(!supabase||busy)return;
+     if(busy)return;
      busy=true;
      try{
+       if(sheet){
+         const data=await sheetFeed(sheet);
+         if(live){set({time:new Date().toISOString(),data});msg('')}
+         return;
+       }
+       if(!supabase)return;
        const {data,error}=await supabase.rpc('fleet_inventory_read',{token,archive:archive||null});
        if(!live)return;
        if(error)throw error;
        set(data);msg(data?'':'No snapshot found. Check the sync or selected date.');
-     }catch{if(live){set(null);msg('Cannot load inventory. Check the read key, database setup and connection.')}}
+     }catch{if(live){set(null);msg(sheet?'Cannot read the linked sheet. Check link access and inventory tab names, or use the private sync option.':'Cannot load inventory. Check the read key, database setup and connection.')}}
      finally{busy=false}
    }
-   load();const timer=setInterval(load,60000);
+   load();const timer=setInterval(load,sheet?300000:60000);
    return ()=>{live=false;clearInterval(timer)}
- },[token,archive,refresh]);
- if(!supabase)return <p>Configure FleetOps Supabase to load vendor stock.</p>;
- if(!token)return <form className="space-y-4 bg-white p-6 rounded-xl" onSubmit={e=>{e.preventDefault();key(String(new FormData(e.currentTarget).get('key')).trim())}}>
- <h2 className="text-xl font-bold">City inventory</h2><p>Enter the inventory read key. It stays in memory until you leave this view.</p>
- <input name="key" type="password" placeholder="Inventory read key" required className={field}/> <button className={action}>Open stock</button></form>;
+ },[sheet,token,archive,refresh]);
+ if(!token&&!sheet)return <div className="space-y-5 bg-white p-6 rounded-xl">
+ <h2 className="text-xl font-bold">Connect vendor inventory</h2>
+ <form className="space-y-3" onSubmit={e=>{
+   e.preventDefault();
+   const id=String(new FormData(e.currentTarget).get('url')).trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,120})(?:[/?#]|$)/)?.[1];
+   if(!id){msg('Enter a Google Sheets link.');return}
+   localStorage.setItem('fleet.vendorSheet',id);connect(id);msg('');
+ }}>
+ <p>Use a sheet already readable by link. This browser remembers the sheet ID and refreshes every five minutes while open.</p>
+ <input className={field+' w-full'} name="url" type="url" required placeholder="Paste Google Sheets link"/>
+ <button className={action}>Connect sheet</button>
+ {message&&<p>{message}</p>}</form>
+ {supabase&&<details><summary>Private Supabase snapshots</summary>
+ <form className="mt-3" onSubmit={e=>{e.preventDefault();key(String(new FormData(e.currentTarget).get('key')).trim());msg('')}}>
+ <input name="key" type="password" placeholder="Inventory read key" required className={field}/> <button className={action}>Open stock</button></form></details>}</div>
  const rows=feed?.data.rows||[];
  const matched=rows.filter(r=>(!city||city===r.city)&&(r.code+' '+r.name).toLowerCase().includes(q.trim().toLowerCase()));
  const ready=matched.filter(r=>!r.issue&&Number(r.qty)>0);
@@ -57,9 +76,9 @@ function Vendor(){
  const sum=(a:Row[])=>a.reduce((s,r)=>s+(r.qty||0),0);
  return <section className="space-y-4 text-slate-800">
  <div className="flex flex-wrap items-center gap-3"><h2 className="font-bold text-xl mr-auto">City inventory</h2>
- <label>Snapshot (IST) <input type="date" className={field} value={archive} onChange={e=>{set(null);date(e.target.value)}}/></label>
+ {!sheet&&<label>Snapshot (IST) <input type="date" className={field} value={archive} onChange={e=>{set(null);date(e.target.value)}}/></label>}
  <button className={field} onClick={()=>reload(refresh+1)}>Refresh</button>
- <button className={field} onClick={()=>{key('');set(null);msg('')}}>Lock</button></div>
+ <button className={field} onClick={()=>{localStorage.removeItem('fleet.vendorSheet');connect('');key('');set(null);msg('')}}>{sheet?'Disconnect':'Lock'}</button></div>
  {!feed?<p>{message||'Loading inventory…'}</p>:<>
  <p className={archive||stale?'text-amber-800':'text-emerald-700'}>{archive?'Historical snapshot':stale?'Sync overdue':'Last sync'} · {new Date(feed.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST · Usage over {feed.data.days} days</p>
  <div className="flex flex-wrap gap-2"><select className={field} value={city} onChange={e=>choose(e.target.value)}><option value="">All cities</option>{Array.from(new Set(rows.map(r=>r.city))).map(c=><option key={c}>{c}</option>)}</select>
