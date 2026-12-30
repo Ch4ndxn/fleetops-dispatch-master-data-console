@@ -30,5 +30,5 @@
     <string name="action_end_shift">End Shift</string>
 
     <string name="disclosure_location_title">Shift Location &amp; Telemetry Notice</string>
-    <string name="disclosure_location_body">Starting a shift shares employee ID, background GPS, speed, route and phone health (battery, charging, model, versions, network type, location permissions and power saver) with approved dispatchers. Anyone with your code sees the latest GPS and battery. Stop sharing or end shift anytime. If offline, readings expire from view in 5 minutes.</string>
+    <string name="disclosure_location_body">Starting a shift shares your employee ID, GPS, phone battery and charging status automatically, even in the background. Anyone with the private shift code can see the latest reading. Stop sharing or end your shift anytime.</string>
 </resources>

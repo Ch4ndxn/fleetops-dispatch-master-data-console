@@ -23,6 +23,7 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
     val context=LocalContext.current
     var preview by remember(session.employeeId) { mutableStateOf<String?>(null) }
     val live by LiveShift.display.collectAsState()
+    val consentSince by LiveShift.historySince.collectAsState()
     val latitude=gps.lastLatitude
     val longitude=gps.lastLongitude
     val ready=phone.gpsEnabled && gps.isRunning && latitude!=null && longitude!=null &&
@@ -36,12 +37,19 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
                 else -> "Last GPS fix · "+displayTime(gps.fixTimeMs)
             },style=MaterialTheme.typography.bodySmall)
             if(live.viewer.isEmpty()) {
-                Text("Resuming shares employee ID, background GPS, speed, route and phone health (battery, charging, model, versions, network type, location permissions and power saver) with approved dispatchers. Anyone with your code sees the latest GPS and battery. Stop sharing or end shift anytime. If offline, readings expire from view in 5 minutes.",style=MaterialTheme.typography.bodySmall)
+                Text("Share employee ID, GPS and phone battery in the background with anyone holding your new shift code.",style=MaterialTheme.typography.bodySmall)
                 Button(onClick={LiveShift.authorize(context); LiveShift.start(context)}, enabled=gps.isRunning, modifier=Modifier.fillMaxWidth()) {
-                    Text("Resume shift sharing")
+                    Text("Share GPS & battery")
                 }
             } else {
                 Text(live.message, style=MaterialTheme.typography.bodyMedium)
+                val hindi = context.resources.configuration.locales[0].language == "hi"
+                Text(if(hindi) "वैकल्पिक 24 घंटे का इतिहास" else "Optional 24-hour history",style=MaterialTheme.typography.titleSmall)
+                Text(if(hindi) "सत्यापित FleetOps मैनेजर को मेरी कर्मचारी आईडी, GPS रूट, बैटरी और चार्जिंग की हर अपडेट 24 घंटे तक दिखाने की अनुमति दें। शिफ़्ट समाप्त होने पर भी पुरानी अपडेट 24 घंटे पूरी होने तक दिखेंगी। बंद करने पर नई अपडेट सेव नहीं होंगी। लाइव शेयरिंग अलग से चलती रहेगी।" else "Allow the verified FleetOps manager to see my GPS route, employee ID, phone battery and charging status for 24 hours after each update, including after my shift. Off by default. Turning this off stops new history. Existing entries expire automatically. Live sharing continues separately.",style=MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(if(consentSince>0L) (if(hindi) "इतिहास चालू है" else "History enabled") else (if(hindi) "इतिहास बंद है" else "History off"))
+                    Switch(checked=consentSince>0L,onCheckedChange={ LiveShift.setHistory(live.viewer,it) })
+                }
                 Row(Modifier.fillMaxWidth()) {
                     Button(onClick={
                         val send=Intent(Intent.ACTION_SEND).apply {

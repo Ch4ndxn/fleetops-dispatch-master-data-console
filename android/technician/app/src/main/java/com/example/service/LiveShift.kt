@@ -24,6 +24,13 @@ object LiveShift {
     private val state=MutableStateFlow(Display())
     val display=state.asStateFlow()
     private var active:Keys?=null
+    private val consentSince=MutableStateFlow(0L)
+    val historySince=consentSince.asStateFlow()
+    @Synchronized fun setHistory(viewer:String,enable:Boolean){
+        if(active?.viewer!=viewer)return
+        consentSince.value=if(enable) System.currentTimeMillis() else 0L
+        onFix()
+    }
     private var worker:Job?=null
     private val http=OkHttpClient.Builder().followRedirects(false).callTimeout(12,TimeUnit.SECONDS).build()
     private fun secret()=UUID.randomUUID().toString().replace("-","")
@@ -52,7 +59,6 @@ object LiveShift {
         val saved=store.loadSharing() ?: return
         val keys=runCatching {
             val data=JSONObject(saved)
-            if (!data.optBoolean("monitorV2")) return
             Keys(data.getString("employee"),data.getLong("start"),data.getString("viewer"),data.getString("writer"))
         }.getOrNull() ?: return
         if(keys.employee!=user.employeeId || keys.start!=start) return
@@ -62,12 +68,12 @@ object LiveShift {
         active=keys
         state.value=Display(keys.viewer,"Connecting…")
         worker=scope.launch {
-            var legacy=false
             val collector=DeviceTelemetryCollector(app)
             try {
                 while(isActive && store.isShiftActive() && store.getShiftStartedAtMs()==keys.start &&
                     store.loadSession()?.employeeId==keys.employee && GpsTrackingService.state.value.isRunning) {
                     val message=runCatching {
+                        val since=consentSince.value
                         val phone=collector.capture()
                         val fix=GpsTrackingService.state.value
                         val body=JSONObject().put("p_charging",phone.isCharging)
@@ -77,23 +83,17 @@ object LiveShift {
                             fix.lastLatitude!=null && fix.lastLongitude!=null
                         if(fresh) body.put("p_lat",fix.lastLatitude).put("p_lng",fix.lastLongitude)
                             .put("p_fix_ms",fix.fixTimeMs).put("p_accuracy",fix.lastAccuracyMeters)
-                        val health=JSONObject()
-                            .put("gps",phone.gpsEnabled).put("permission",phone.locationPermissionSummary)
-                            .put("network",phone.networkType).put("saver",phone.isBatterySaver)
-                            .put("model",phone.deviceModel).put("android",phone.androidVersion)
-                            .put("app",phone.appVersion).put("background",phone.hasBackgroundLocation)
-                        if(fresh) health.put("speed",fix.speedKmh)
-                        body.put("p_start",keys.start).put("p_health",health)
                         ensureActive()
                         check(store.isShiftActive() && store.getShiftStartedAtMs()==keys.start)
-                        if(!legacy) legacy = !send(keys,body)
-                        if(legacy) {
-                            body.remove("p_health")
-                            body.remove("p_start")
-                            check(send(keys,body))
+                        val history=since>0L && since==consentSince.value && phone.capturedAtMs>=since
+                        if(history && fresh && fix.fixTimeMs<since){
+                            body.remove("p_lat")
+                            body.remove("p_lng")
+                            body.remove("p_accuracy")
+                            body.remove("p_fix_ms")
                         }
-                        if(legacy) "Code-only sharing · send your code to dispatch"
-                        else if(fresh) "Sharing shift GPS and device health" else "Sharing battery · waiting for GPS"
+                        send(keys,body,history)
+                        if(fresh) "Sharing phone battery and GPS" else "Sharing battery · waiting for GPS"
                     }.getOrElse { "Update failed · retrying automatically" }
                     synchronized(this@LiveShift) { if(active===keys) state.value=Display(keys.viewer,message) }
                     withTimeoutOrNull(15_000L) { wake.receive() }
@@ -105,6 +105,7 @@ object LiveShift {
     }
 
     @Synchronized fun stop() {
+        consentSince.value=0L
         sessionStore?.saveSharing(null)
         sessionStore=null
         updates=null
@@ -121,19 +122,13 @@ object LiveShift {
         }
     }
 
-    private fun send(keys:Keys,body:JSONObject): Boolean {
+    private fun send(keys:Keys,body:JSONObject,history:Boolean=false) {
         body.put("p_view",keys.viewer).put("p_write",keys.write).put("p_employee",keys.employee)
-        val rpc=if(!body.has("p_start")) "fleet_share_write" else "fleet_monitor_write"
+        val endpoint=if(history) "fleet_history_write" else "fleet_share_write"
         val request=Request.Builder()
-            .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/$rpc")
+            .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/"+endpoint)
             .header("apikey",SupabaseClientProvider.supabaseAnonKey)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        http.newCall(request).execute().use {
-            val response=it.body?.string().orEmpty()
-            if(rpc=="fleet_monitor_write" && it.code==404 &&
-                runCatching { JSONObject(response).optString("code") }.getOrNull()=="PGRST202") return false
-            check(it.isSuccessful && response.trim()=="true")
-            return true
-        }
+        http.newCall(request).execute().use { check(it.isSuccessful && it.body?.string()?.trim()=="true") }
     }
 }

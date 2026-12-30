@@ -12,6 +12,7 @@
     <string name="login_password_hint">पासवर्ड</string>
     <string name="login_remember_me">लॉग इन रखें</string>
     <string name="login_sign_in">साइन इन करें</string>
+    <string name="login_offline_mode">ऑफ़लाइन फ़ील्ड मोड खोलें</string>
     <string name="login_backend_missing">सीक्रेट्स में Supabase कुंजियाँ सेट नहीं हैं। आप अभी डिवाइस डायग्नोस्टिक्स, GPS ट्रैकिंग और ऑफ़लाइन कार्य कर सकते हैं।</string>
 
     <string name="shift_start">शिफ़्ट शुरू करें</string>
@@ -30,5 +31,5 @@
     <string name="action_end_shift">शिफ़्ट समाप्त करें</string>
 
     <string name="disclosure_location_title">शिफ़्ट लोकेशन और टेलीमेट्री सूचना</string>
-    <string name="disclosure_location_body">शिफ़्ट शुरू करते ही कर्मचारी आईडी, बैकग्राउंड लोकेशन, गति, रूट, बैटरी, चार्जिंग, फ़ोन मॉडल, वर्शन, नेटवर्क प्रकार, लोकेशन अनुमति और पावर सेवर की स्थिति अधिकृत डिस्पैचर को दिखती है। कोड धारक अंतिम लोकेशन और बैटरी देख सकते हैं। कभी भी शेयरिंग या शिफ़्ट बंद करें। ऑफ़लाइन होने पर डेटा 5 मिनट में दिखना बंद होगा।</string>
+    <string name="disclosure_location_body">शिफ़्ट शुरू होते ही आपकी कर्मचारी आईडी, GPS, फ़ोन बैटरी और चार्जिंग की जानकारी बैकग्राउंड में भी शेयर होगी। शिफ़्ट कोड वाला व्यक्ति ताज़ा जानकारी देख सकता है। आप कभी भी शेयरिंग या शिफ़्ट बंद कर सकते हैं। 24 घंटे का इतिहास अलग से चालू करना होगा।</string>
 </resources>
