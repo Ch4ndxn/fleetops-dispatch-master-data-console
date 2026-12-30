@@ -41,7 +41,9 @@ export function combine(sheets:Record<string,any[][]>){
     const map=new Map();
     for(const row of rows.slice(header)){
       const code=clean(row[0]);
-      if(!code||code==="0") continue;
+      // Google can display an invalid numeric zero part ID as an accounting dash.
+      // Keep its refill row from the other matrices flagged as missing stock.
+      if(!code||code==="0"||/^[-–—]+$/.test(code)) continue;
       if(!master.has(code)||map.has(code)) throw Error('Check part '+code+' in '+name);
       map.set(code,indices.map(i=>num(row[i])));
     }
