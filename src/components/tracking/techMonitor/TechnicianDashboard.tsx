@@ -1,3 +1,4 @@
+import {ShiftActivity} from './ShiftActivity';
 import {batteryText, type Reading} from './ShiftPanel';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { ArrowLeft, Phone, Navigation, Crosshair, History, ExternalLink } from 'lucide-react';
@@ -217,6 +218,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
       </div>
 
       {/* ── Overview ── */}
+      {reading?.started && (tab==='Overview' || tab==='Route History') && <ShiftActivity reading={reading} centers={centers}/>}
       {tab === 'Overview' && (
         <div className="grid lg:grid-cols-3 gap-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-2 gap-4 lg:col-span-2">
@@ -231,7 +233,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <Field label="Last GPS update" value={location ? `${formatDateTime(location.updated_at)} (${formatAgo(location.updated_at)})` : 'No location received'} muted={!location} />
             <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
             <Field label="Battery" value={batteryText(reading)} muted={reading?.battery==null} />
-            <Field label="Speed" value={UNAVAILABLE} muted />
+            <Field label="Speed" value={reading?.health?.speed==null?UNAVAILABLE:Number.isFinite(reading?.health?.speed)?Math.round(Number(reading?.health?.speed))+" km/h":UNAVAILABLE} muted={reading?.health?.speed==null} />
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-2 gap-4 content-start">
             <Field label="Assigned cases" value={tickets.length} />
@@ -263,7 +265,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
                 <Field label="Last known address" value={UNAVAILABLE} muted />
                 <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
                 <Field label="Battery / charging" value={batteryText(reading)} muted={reading?.battery==null} />
-                <Field label="Speed" value={UNAVAILABLE} muted />
+                <Field label="Speed" value={reading?.health?.speed==null?UNAVAILABLE:Number.isFinite(reading?.health?.speed)?Math.round(Number(reading?.health?.speed))+" km/h":UNAVAILABLE} muted={reading?.health?.speed==null} />
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => setFocusToken(t => t + 1)} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50">
@@ -305,8 +307,8 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
           {histState === 'loading' && <Empty title="Loading recorded route…" />}
           {histState === 'missing' && (
-            <Empty title="Route history is not enabled yet"
-              hint="Run supabase/phase1_technician_monitoring.sql in the Supabase SQL Editor to start recording location history. Nothing is shown until real fixes have been recorded." />
+            <Empty title="Separate historical archive unavailable"
+              hint="Active shift samples are available only while sharing with an approved dispatcher." />
           )}
           {histState === 'error' && <Empty title="Could not load route history" hint={histMsg} />}
           {histState === 'ok' && route.points === 0 && (
@@ -428,7 +430,13 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
       {/* ── Spare Bag ── */}
       {tab === 'Spare Bag' && (
-        <Empty title="Spare bag is not set up yet" hint="Technician inventory is part of the Spare Management phase. No stock figures are shown until real inventory records exist." />
+        <section className="bg-white p-4 rounded-xl border space-y-2">
+          <h3 className="font-bold">Spare demand · open cases</h3>
+          <p className="text-xs">Ticket requests only. Issued stock and consumption are unverified.</p>
+          {!open.some(t=>t.affectedSpare || t.status==='Pending Spares') && <p>No spare requests recorded.</p>}
+          {open.filter(t=>t.affectedSpare || t.status==='Pending Spares').map(t=>
+            <div key={t.id} className="border-t py-2 text-sm">{t.ticketId} · {t.centerName} · {t.vehicleNumber} · <strong>{t.affectedSpare || 'Part not specified'}</strong> · {t.status}</div>)}
+        </section>
       )}
 
       {/* ── Device Health ── */}
@@ -436,13 +444,16 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
         <div className="rounded-xl border border-slate-200 bg-white p-4 grid sm:grid-cols-3 gap-4">
           <Field label="Last GPS update" value={location ? formatDateTime(location.updated_at) : 'No location received'} muted={!location} />
           <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
-          <Field label="Device model" value={UNAVAILABLE} muted />
-          <Field label="Android version" value={UNAVAILABLE} muted />
-          <Field label="App version" value={UNAVAILABLE} muted />
+          <Field label="Location enabled" value={reading?.health?.gps==null?UNAVAILABLE:reading?.health?.gps?"Yes":"No"} muted={reading?.health?.gps==null} />
+          <Field label="Battery saver" value={reading?.health?.saver==null?UNAVAILABLE:reading?.health?.saver?"Yes":"No"} muted={reading?.health?.saver==null} />
+          <Field label="Background permission" value={reading?.health?.background==null?UNAVAILABLE:reading?.health?.background?"Yes":"No"} muted={reading?.health?.background==null} />
+          <Field label="Device model" value={reading?.health?.model==null?UNAVAILABLE:String(reading?.health?.model)} muted={reading?.health?.model==null} />
+          <Field label="Android version" value={reading?.health?.android==null?UNAVAILABLE:String(reading?.health?.android)} muted={reading?.health?.android==null} />
+          <Field label="App version" value={reading?.health?.app==null?UNAVAILABLE:String(reading?.health?.app)} muted={reading?.health?.app==null} />
           <Field label="Battery %" value={batteryText(reading)} muted={reading?.battery==null} />
           <Field label="Charging" value={reading?.charging==null?UNAVAILABLE:reading.charging?"Yes":"No"} muted={reading?.charging==null} />
-          <Field label="GPS permission" value={UNAVAILABLE} muted />
-          <Field label="Network" value={UNAVAILABLE} muted />
+          <Field label="GPS permission" value={reading?.health?.permission==null?UNAVAILABLE:String(reading?.health?.permission)} muted={reading?.health?.permission==null} />
+          <Field label="Network" value={reading?.health?.network==null?UNAVAILABLE:String(reading?.health?.network)} muted={reading?.health?.network==null} />
           <p className="sm:col-span-3 text-xs text-slate-400">
             {reading ? 'Phone updated '+formatDateTime(reading.seen_at) : 'Enter a private shift code above for phone readings. Older GPS-only shares do not include battery.'}
           </p>

@@ -38,7 +38,7 @@ object LiveShift {
         if (!store.isShiftActive() || user.isOfflineSandbox || !SupabaseClientProvider.isConfigured || active!=null) return
         sessionStore=store
         store.saveSharing(JSONObject().put("employee",user.employeeId).put("start",start)
-            .put("viewer",secret()).put("writer",secret()).toString())
+            .put("monitorV2",true).put("viewer",secret()).put("writer",secret()).toString())
     }
 
     @Synchronized fun start(context:Context) {
@@ -52,6 +52,7 @@ object LiveShift {
         val saved=store.loadSharing() ?: return
         val keys=runCatching {
             val data=JSONObject(saved)
+            if (!data.optBoolean("monitorV2")) return
             Keys(data.getString("employee"),data.getLong("start"),data.getString("viewer"),data.getString("writer"))
         }.getOrNull() ?: return
         if(keys.employee!=user.employeeId || keys.start!=start) return
@@ -75,10 +76,17 @@ object LiveShift {
                             fix.lastLatitude!=null && fix.lastLongitude!=null
                         if(fresh) body.put("p_lat",fix.lastLatitude).put("p_lng",fix.lastLongitude)
                             .put("p_fix_ms",fix.fixTimeMs).put("p_accuracy",fix.lastAccuracyMeters)
+                        val health=JSONObject()
+                            .put("gps",phone.gpsEnabled).put("permission",phone.locationPermissionSummary)
+                            .put("network",phone.networkType).put("saver",phone.isBatterySaver)
+                            .put("model",phone.deviceModel).put("android",phone.androidVersion)
+                            .put("app",phone.appVersion).put("background",phone.hasBackgroundLocation)
+                        if(fresh) health.put("speed",fix.speedKmh)
+                        body.put("p_start",keys.start).put("p_health",health)
                         ensureActive()
                         check(store.isShiftActive() && store.getShiftStartedAtMs()==keys.start)
                         send(keys,body)
-                        if(fresh) "Sharing phone battery and GPS" else "Sharing battery · waiting for GPS"
+                        if(fresh) "Sharing shift GPS and device health" else "Sharing battery · waiting for GPS"
                     }.getOrElse { "Update failed · retrying automatically" }
                     synchronized(this@LiveShift) { if(active===keys) state.value=Display(keys.viewer,message) }
                     withTimeoutOrNull(15_000L) { wake.receive() }
@@ -108,8 +116,9 @@ object LiveShift {
 
     private fun send(keys:Keys,body:JSONObject) {
         body.put("p_view",keys.viewer).put("p_write",keys.write).put("p_employee",keys.employee)
+        val rpc=if(body.optBoolean("p_end")) "fleet_share_write" else "fleet_monitor_write"
         val request=Request.Builder()
-            .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/fleet_share_write")
+            .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/$rpc")
             .header("apikey",SupabaseClientProvider.supabaseAnonKey)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         http.newCall(request).execute().use { check(it.isSuccessful && it.body?.string()?.trim()=="true") }

@@ -1,3 +1,4 @@
+import {useDispatch} from './Dispatcher';
 import {useShifts,batteryText} from './ShiftPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, List, Search, Wifi, WifiOff } from 'lucide-react';
@@ -23,17 +24,20 @@ export const TechnicianTrackingPage: React.FC = () => {
   const idsFor = (eid: string) => deduped.find(d => normEid(d.tech.employeeId) === eid)?.ids ?? [];
 
   const { locations:legacy, status, loaded, error } = useLatestLocations();
-  const {locations,readings,panel}=useShifts(legacy);
+  const [selected, setSelected] = useState<string | null>(null);
+  const dispatch=useDispatch(selected,setSelected);
+  const {locations,readings,panel:privatePanel}=useShifts(legacy,dispatch.rows);
+  const panel=<div className="space-y-3">{dispatch.panel}{privatePanel}</div>;
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 15_000); return () => clearInterval(t); }, []);
 
-  const [selected, setSelected] = useState<string | null>(null);
+
   const [q, setQ] = useState('');
   const [city, setCity] = useState('');
   const [fresh, setFresh] = useState<'all' | Freshness>('all');
   const [view, setView] = useState<'cards' | 'table'>('cards');
 
-  const tickets = useMemo(() => getTickets(), []);
+  const tickets = getTickets();
   const centers = useMemo(() => getCenters().filter(c => c.latitude && c.longitude), []);
   const cities = useMemo(() => Array.from(new Set(technicians.map(t => t.city).filter(Boolean))).sort(), [technicians]);
 

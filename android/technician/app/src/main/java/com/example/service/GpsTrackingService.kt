@@ -54,6 +54,7 @@ data class TrackingServiceState(
     val lastLatitude: Double? = null,
     val lastLongitude: Double? = null,
     val lastAccuracyMeters: Float? = null,
+    val speedKmh: Float? = null,
     val lastError: String? = null,
 )
 
@@ -240,7 +241,8 @@ class GpsTrackingService : Service() {
             if (location.time < shiftStart || location.time <= _state.value.fixTimeMs) return@launch
             _state.value = _state.value.copy(fixTimeMs = location.time,
                 lastLatitude = location.latitude, lastLongitude = location.longitude,
-                lastAccuracyMeters = location.accuracy, lastError = null)
+                lastAccuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
+                speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null, lastError = null)
             LiveShift.onFix()
             val deviceId = app.container.sessionStore.getOrCreateDeviceId()
             val telemetry = telemetryCollector.capture()

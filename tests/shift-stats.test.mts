@@ -1,0 +1,14 @@
+import {activity,warnings} from '../src/components/tracking/techMonitor/shiftStats';
+import assert from 'node:assert/strict';
+const sample=(min:number,lat:number)=>({recorded_at:new Date(min*60000).toISOString(),lat,lng:80,accuracy:10});
+const center={latitude:20,longitude:80,name:'DC'};
+const stats=activity([sample(0,20),sample(1,20.001),sample(2,20.002),sample(3,20.004),sample(4,20.004),sample(12,20)], [center]);
+assert.equal(stats.dwell,60000);
+assert.equal(stats.moving,60000);
+assert.equal(stats.stationary,60000);
+assert.equal(stats.events.length,4);
+assert.equal(stats.still,0);
+const row={battery:9,charging:false,employee_id:'T1',seen_at:new Date(0).toISOString(),lat:null,lng:null,fix_at:null,accuracy:null};
+assert.deepEqual(warnings(row,90000),['Critical battery','Phone update delayed','Waiting for GPS']);
+assert.deepEqual(warnings({...row,charging:true},0),['Waiting for GPS']);
+console.log('Geofences, timing, gaps and battery alerts passed');

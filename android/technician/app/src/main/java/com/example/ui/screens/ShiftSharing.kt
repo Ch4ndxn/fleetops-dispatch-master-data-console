@@ -36,9 +36,9 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
                 else -> "Last GPS fix · "+displayTime(gps.fixTimeMs)
             },style=MaterialTheme.typography.bodySmall)
             if(live.viewer.isEmpty()) {
-                Text("Share employee ID, GPS and phone battery in the background with anyone holding your new shift code.",style=MaterialTheme.typography.bodySmall)
+                Text("Resuming shares employee ID, background GPS, speed, route and phone health (battery, charging, model, versions, network type, location permissions and power saver) with approved dispatchers. Anyone with your code sees the latest GPS and battery. Stop sharing or end shift anytime. If offline, readings expire from view in 5 minutes.",style=MaterialTheme.typography.bodySmall)
                 Button(onClick={LiveShift.authorize(context); LiveShift.start(context)}, enabled=gps.isRunning, modifier=Modifier.fillMaxWidth()) {
-                    Text("Share GPS & battery")
+                    Text("Resume shift sharing")
                 }
             } else {
                 Text(live.message, style=MaterialTheme.typography.bodyMedium)

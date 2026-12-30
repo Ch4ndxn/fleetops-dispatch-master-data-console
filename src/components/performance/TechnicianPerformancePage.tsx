@@ -13,7 +13,7 @@ export const TechnicianPerformancePage: React.FC = () => {
       <div>
         <h1 className="text-xl font-bold text-slate-900 tracking-tight">TECHNICIAN PERFORMANCE</h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Workforce KPIs, first-time-fix rate, daily case throughput, and skill distribution across Delhi NCR.
+          Assigned cases and completion by technician. Completed cases include resolved and closed tickets.
         </p>
       </div>
 
@@ -28,14 +28,14 @@ export const TechnicianPerformancePage: React.FC = () => {
                 <th className="py-3 px-4">Base City / Zone</th>
                 <th className="py-3 px-4 text-center">Assigned Cases</th>
                 <th className="py-3 px-4 text-center">Resolved Cases</th>
-                <th className="py-3 px-4 text-center">Avg Response</th>
+                <th className="py-3 px-4 text-center">Completion</th>
                 <th className="py-3 px-4 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {technicians.map((t) => {
                 const assigned = tickets.filter(tk => tk.assignedTechnicianId === t.id).length;
-                const resolved = tickets.filter(tk => tk.assignedTechnicianId === t.id && tk.status === 'Resolved').length;
+                const resolved = tickets.filter(tk => tk.assignedTechnicianId === t.id && (tk.status === 'Resolved' || tk.status === 'Closed')).length;
 
                 return (
                   <tr key={t.id} className="hover:bg-slate-50/70">
@@ -62,7 +62,7 @@ export const TechnicianPerformancePage: React.FC = () => {
                     </td>
 
                     <td className="py-3 px-4 text-center font-mono text-slate-600">
-                      ~34 mins
+                      {assigned ? Math.round(100 * resolved / assigned) + '%' : '—'}
                     </td>
 
                     <td className="py-3 px-4 text-right">

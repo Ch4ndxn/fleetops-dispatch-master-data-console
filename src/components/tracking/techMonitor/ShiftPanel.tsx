@@ -4,6 +4,8 @@ import type {LatestLocation} from './useLatestLocations';
 import {normEid} from './monitorUtils';
 
 export type Reading = {
+  started?:string; trail?:import('./monitorUtils').HistoryPoint[];
+  health?:{gps?:boolean;permission?:string;network?:string;saver?:boolean;model?:string;android?:string;app?:string;background?:boolean;speed?:number};
   employee_id:string; battery:number|null; charging:boolean|null;
   lat:number|null; lng:number|null; accuracy:number|null; fix_at:string|null; seen_at:string;
 };
@@ -13,7 +15,7 @@ export function batteryText(row?: Reading) {
   return row.battery + '%' + (row.charging ? ' · Charging' : row.charging === false ? ' · On battery' : '');
 }
 
-export function useShifts(base:Map<string,LatestLocation>) {
+export function useShifts(base:Map<string,LatestLocation>,managed:Reading[]) {
   const cacheKey='fleetops.selectedShifts.v1';
   const [codes,setCodes]=useState<string[]>(()=>{
     try {
@@ -69,9 +71,17 @@ export function useShifts(base:Map<string,LatestLocation>) {
       locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
     } else locations.delete(key);
   }
+  for(const row of managed){
+    if(Date.now()-Date.parse(row.seen_at)>300000) continue;
+    const key=normEid(row.employee_id);
+    readings.set(key,row);
+    if(row.lat!=null && row.lng!=null && row.fix_at){
+      locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
+    }else locations.delete(key);
+  }
   const panel=<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <h2 className="font-semibold">Private shift readings</h2>
-    <p className="text-sm">{codes.length ? readings.size+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
+    <p className="text-sm">{codes.length ? Object.keys(rows).length+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
