@@ -37,15 +37,16 @@ internal fun ShiftSharing(session: TechnicianSession, phone:DeviceTelemetrySnaps
                 else -> "Last GPS fix · "+displayTime(gps.fixTimeMs)
             },style=MaterialTheme.typography.bodySmall)
             if(live.viewer.isEmpty()) {
-                Text("Share employee ID, GPS and phone battery in the background with anyone holding your new shift code.",style=MaterialTheme.typography.bodySmall)
+                Text("Share employee ID, GPS and phone battery in the background on the FleetOps dashboard. Anyone with the dashboard link can see recent readings.",style=MaterialTheme.typography.bodySmall)
                 Button(onClick={LiveShift.authorize(context); LiveShift.start(context)}, enabled=gps.isRunning, modifier=Modifier.fillMaxWidth()) {
                     Text("Share GPS & battery")
                 }
             } else {
+                Text("Recent GPS and battery readings are visible to anyone with the dashboard link.",style=MaterialTheme.typography.bodySmall)
                 Text(live.message, style=MaterialTheme.typography.bodyMedium)
                 val hindi = context.resources.configuration.locales[0].language == "hi"
-                Text(if(hindi) "वैकल्पिक 24 घंटे का इतिहास" else "Optional 24-hour history",style=MaterialTheme.typography.titleSmall)
-                Text(if(hindi) "सत्यापित FleetOps मैनेजर को मेरी कर्मचारी आईडी, GPS रूट, बैटरी और चार्जिंग की हर अपडेट 24 घंटे तक दिखाने की अनुमति दें। शिफ़्ट समाप्त होने पर भी पुरानी अपडेट 24 घंटे पूरी होने तक दिखेंगी। बंद करने पर नई अपडेट सेव नहीं होंगी। लाइव शेयरिंग अलग से चलती रहेगी।" else "Allow the verified FleetOps manager to see my GPS route, employee ID, phone battery and charging status for 24 hours after each update, including after my shift. Off by default. Turning this off stops new history. Existing entries expire automatically. Live sharing continues separately.",style=MaterialTheme.typography.bodySmall)
+                Text(if(hindi) "पिछले 7 दिनों का इतिहास" else "Last 7 days · automatic shift history",style=MaterialTheme.typography.titleSmall)
+                Text(if(hindi) "चालू करने पर इस फ़ोन पर मेरी हर शिफ़्ट में GPS रूट, कर्मचारी आईडी, बैटरी और चार्जिंग की जानकारी अपने आप सेव होगी। अधिकृत स्टाफ़ इसे 7 दिनों तक देख सकता है। बंद करने पर नई एंट्री रुकेंगी। लाइव शेयरिंग अलग है।" else "Enable once on this phone to save employee ID, GPS route, battery and charging during this and future shifts. Authorized staff can view each update for 7 days, including after the shift ends. Turn off to stop new history. Live sharing is separate.",style=MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text(if(consentSince>0L) (if(hindi) "इतिहास चालू है" else "History enabled") else (if(hindi) "इतिहास बंद है" else "History off"))
                     Switch(checked=consentSince>0L,onCheckedChange={ LiveShift.setHistory(live.viewer,it) })

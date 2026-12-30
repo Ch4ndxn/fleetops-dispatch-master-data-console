@@ -1,7 +1,7 @@
 name: FleetOps Android release candidate
 on:
   push:
-    branches: [feature/shift-monitor-v2]
+    branches: [feature/shift-monitor-v2, feature/technician-history-7d]
     paths: ['android/technician/**', '.github/workflows/technician-package.yml']
   workflow_dispatch:
 permissions:

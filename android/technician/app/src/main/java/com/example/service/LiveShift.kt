@@ -27,7 +27,9 @@ object LiveShift {
     private val consentSince=MutableStateFlow(0L)
     val historySince=consentSince.asStateFlow()
     @Synchronized fun setHistory(viewer:String,enable:Boolean){
-        if(active?.viewer!=viewer)return
+        val current=active ?: return
+        if(current.viewer!=viewer)return
+        sessionStore?.rememberHistory(current.employee,enable)
         consentSince.value=if(enable) System.currentTimeMillis() else 0L
         onFix()
     }
@@ -66,6 +68,7 @@ object LiveShift {
         val wake=Channel<Unit>(Channel.CONFLATED)
         updates=wake
         active=keys
+        consentSince.value=if(store.historyEnabled(keys.employee)) keys.start else 0L
         state.value=Display(keys.viewer,"Connecting…")
         worker=scope.launch {
             val collector=DeviceTelemetryCollector(app)
@@ -124,7 +127,7 @@ object LiveShift {
 
     private fun send(keys:Keys,body:JSONObject,history:Boolean=false) {
         body.put("p_view",keys.viewer).put("p_write",keys.write).put("p_employee",keys.employee)
-        val endpoint=if(history) "fleet_history_write" else "fleet_share_write"
+        val endpoint=if(history) "fleet_history7_write" else "fleet_share_write"
         val request=Request.Builder()
             .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/"+endpoint)
             .header("apikey",SupabaseClientProvider.supabaseAnonKey)
