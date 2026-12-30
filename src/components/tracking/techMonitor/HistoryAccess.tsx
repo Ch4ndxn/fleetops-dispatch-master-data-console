@@ -2,13 +2,15 @@ import React,{useState,useEffect} from 'react';
 import {supabase} from '../../../lib/supabase';
 import type {Reading} from './ShiftPanel';
 
+// Memory only, shared by the three tracking views until lock or reload.
+let currentKey='';
 export function useHistoryAccess(){
- const [key,setKey]=useState('');
+ const [key,setKey]=useState(currentKey);
  const [notice,setNotice]=useState('');
  const [allowed,setAllowed]=useState(false);
  const [saved,setSaved]=useState<Reading[]>([]);
  function lock(message=''){
-  setKey('');setSaved([]);setAllowed(false);setNotice(message);
+  currentKey='';setKey('');setSaved([]);setAllowed(false);setNotice(message);
  }
  async function unlock(file:File){
   try{
@@ -31,11 +33,11 @@ export function useHistoryAccess(){
     if(stopped)return;
     if(error?.code==='42501'){lock('Access denied. Choose a valid private history file.');return;}
     if(error||!Array.isArray(data))throw Error();
-    setAllowed(true);setSaved(data);setNotice('');
+    currentKey=key;setAllowed(true);setSaved(data);setNotice('');
    }catch{
     if(!stopped){setSaved([]);setAllowed(false);setNotice('Could not refresh history. Retrying…');}
    }finally{clearTimeout(timeout);}
-   if(!stopped)timer=window.setTimeout(load,15000);
+   if(!stopped)timer=window.setTimeout(load,5000);
   };
   void load();
   return ()=>{stopped=true;clearTimeout(timer);};
@@ -46,11 +48,20 @@ export function useHistoryAccess(){
   </div>
   <p className="text-sm text-slate-600">Only shifts with Optional 24-hour history enabled in Android 1.0.8 or later appear here. Each reading expires after 24 hours.</p>
   {!key && <>
-   <p className="text-sm">Choose FleetOps-History-Access.json to view saved GPS, battery and routes. Keep this file private. Access ends when you lock or leave this page.</p>
+   <p className="text-sm">Choose FleetOps-History-Access.json to view saved GPS, battery and routes. Keep this file private. Unlock once for Live, Technician and Session Tracking. Lock or refresh to clear access.</p>
    <input type="file" accept=".json" className="w-full text-sm" aria-label="Choose private history file" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void unlock(f);}}/>
   </>}
   {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
   {allowed && <p className="text-sm text-emerald-800">History unlocked · {saved.length} technicians with saved updates</p>}
+  {allowed && saved.map(row=>{
+   const gps=Number.isFinite(row.lat)&&Number.isFinite(row.lng)&&row.fix_at;
+   const stamp=(v:string)=>new Date(v).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'medium'});
+   return <div key={row.employee_id} className="flex items-center flex-wrap justify-between gap-3 text-sm border-t pt-3">
+    <strong>{row.employee_id}</strong>
+    <span>{row.battery==null?'Battery unavailable':row.battery+'%'+(row.charging?' · Charging':'')+' · '+stamp(row.battery_at||row.seen_at)}</span>
+    {gps?<a href={'https://www.google.com/maps/search/?api=1&query='+row.lat+','+row.lng} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">GPS · {stamp(gps)} ↗</a>:<span>Waiting for GPS</span>}
+   </div>;
+  })}
  </section>;
  return {access,allowed,saved,historyKey:allowed?key:''};
 }

@@ -1,3 +1,4 @@
+import {useHistoryAccess} from './techMonitor/HistoryAccess';
 /**
  * LiveTrackingPage — dispatcher view
  *
@@ -26,7 +27,7 @@ interface LiveLocation {
   tech_name:   string;
   lat:         number;
   lng:         number;
-  accuracy:    number;
+  accuracy:    number|null;
   updated_at:  string;
 }
 
@@ -39,6 +40,7 @@ const ROUTE_COLORS = [
 const STALE_MS = 5 * 60 * 1000; // 5 min — dot turns grey
 
 // ── Live dot icon ────────────────────────────────────────────────
+function mapText(value:string){const node=document.createElement('span');node.textContent=value;return node.innerHTML;}
 function liveDotHtml(initials: string, color: string, isStale: boolean): string {
   const bg = isStale ? '#64748b' : color;
   return `
@@ -105,7 +107,18 @@ export const LiveTrackingPage: React.FC = () => {
   const [routePlans, setRoutePlans]   = useState<TechnicianRoutePlan[]>(() => getRoutePlans());
 
   // Live GPS state
-  const [liveLocations, setLiveLocations] = useState<Map<string, LiveLocation>>(new Map());
+  const [webLocations, setLiveLocations] = useState<Map<string, LiveLocation>>(new Map());
+  const {saved,access}=useHistoryAccess();
+  const liveLocations=new Map<string,LiveLocation>();
+  webLocations.forEach((loc,id)=>liveLocations.set(id.trim().toUpperCase(),loc));
+  const batteries=new Map(saved.map(r=>[r.employee_id.trim().toUpperCase(),r] as const));
+  for(const [id,row] of batteries){
+    if(row.lat==null||row.lng==null||!row.fix_at)continue;
+    const current=liveLocations.get(id);
+    if(current && Date.parse(current.updated_at)>=Date.parse(row.fix_at))continue;
+    const tech=technicians.find(t=>t.employeeId?.trim().toUpperCase()===id);
+    liveLocations.set(id,{employee_id:id,tech_name:tech?.name||id,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
+  }
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'error' | 'disabled'>('connecting');
   const [selectedEid, setSelectedEid] = useState<string | null>(null);
   const [, setTick] = useState(0);
@@ -245,7 +258,7 @@ export const LiveTrackingPage: React.FC = () => {
 
       const icon = L.divIcon({
         className: '',
-        html: liveDotHtml(initials, color, isStale),
+        html: liveDotHtml(mapText(initials), color, isStale),
         iconSize: [36, 56],
         iconAnchor: [18, 18],
       });
@@ -255,13 +268,13 @@ export const LiveTrackingPage: React.FC = () => {
         .bindPopup(`
           <div style="font-family:sans-serif;font-size:12px;min-width:180px">
             <div style="font-weight:700;font-size:13px;color:${color};margin-bottom:4px">
-              📍 ${loc.tech_name || loc.employee_id}
+              📍 ${mapText(loc.tech_name || loc.employee_id)}
             </div>
             <table style="width:100%;border-collapse:collapse;font-size:11px">
               <tr><td style="color:#64748b;width:80px">ID</td>
-                  <td style="font-weight:600">${loc.employee_id}</td></tr>
+                  <td style="font-weight:600">${mapText(loc.employee_id)}</td></tr>
               ${techInfo ? `<tr><td style="color:#64748b">Zone</td>
-                  <td>${techInfo.zone || '—'}</td></tr>` : ''}
+                  <td>${mapText(techInfo.zone || '—')}</td></tr>` : ''}
               <tr><td style="color:#64748b">Accuracy</td>
                   <td>±${Math.round(loc.accuracy ?? 0)} m</td></tr>
               <tr><td style="color:#64748b">Updated</td>
@@ -325,6 +338,7 @@ export const LiveTrackingPage: React.FC = () => {
         </div>
       </div>
 
+      {access}
       {/* No DB notice */}
       {realtimeStatus === 'disabled' && (
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
@@ -340,7 +354,7 @@ export const LiveTrackingPage: React.FC = () => {
            style={{ height: '480px' }}>
         <div ref={mapContainerRef} className="w-full h-full z-10" />
 
-        {liveCount === 0 && realtimeStatus === 'connected' && (
+        {liveLocations.size === 0 && realtimeStatus === 'connected' && (
           <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
             <div className="bg-white/90 backdrop-blur-sm rounded-xl px-5 py-3 border border-slate-200 text-center shadow">
               <MapPin className="w-6 h-6 text-slate-300 mx-auto mb-1" />
@@ -396,6 +410,7 @@ export const LiveTrackingPage: React.FC = () => {
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] space-y-0.5 text-slate-500">
+                      {batteries.get(loc.employee_id.toUpperCase())?.battery!=null && <div className="font-semibold">Battery · {batteries.get(loc.employee_id.toUpperCase())?.battery}%</div>}
                       <div><span className="text-slate-400">Updated:</span> {timeSince(loc.updated_at)}</div>
                       <div><span className="text-slate-400">Accuracy:</span> ±{Math.round(loc.accuracy ?? 0)} m</div>
                       {plan && (

@@ -88,9 +88,9 @@ export function useShifts(base:Map<string,LatestLocation>) {
     }
     addLocation(row);
   }
-  const panel=<>{access}<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
-    <h2 className="font-semibold">Private shift readings</h2>
-    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. Live includes recent phone updates even when GPS is private.'}</p>
+  const panel=<>{access}<details className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
+    <summary className="font-semibold cursor-pointer">Optional individual shift code</summary>
+    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'Only needed for a live shift without shared history.'}</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
@@ -112,7 +112,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     })}
     <label className="text-xs text-slate-600"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} /> Keep codes through refreshes in this tab. Leave off on shared computers.</label>
     {storageError && remember && <p>Tab storage unavailable. Re-enter codes after refreshing.</p>}
-  </section></>;
+  </details></>;
   return {locations,readings,panel,allowed,historyKey};
 }
 

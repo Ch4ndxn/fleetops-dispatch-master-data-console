@@ -34,8 +34,8 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   const statusFor=(id:string)=>phoneStatus(phones.get(id)?.seen_at,locations.get(id)?.updated_at,now);
   const labelFor=(f:Freshness)=>f==='none'?'No signal':FRESHNESS_STYLE[f].label;
   const checkIn=(id:string)=>phones.get(id)?.seen_at;
-  const gpsText=(id:string,ts?:string)=>ts?'GPS · '+describeFreshness(ts):checkIn(id)&&!readings.get(id)?'GPS private · enter shift code':'No GPS available';
-  const battery=(id:string)=>checkIn(id)&&!readings.get(id)?'Battery private · enter shift code':batteryText(readings.get(id));
+  const gpsText=(id:string,ts?:string)=>ts?'GPS · '+describeFreshness(ts):checkIn(id)&&!readings.get(id)?'GPS · check history access':'No GPS available';
+  const battery=(id:string)=>checkIn(id)&&!readings.get(id)?'Battery · check history access':batteryText(readings.get(id));
   const duration=(id:string)=>activeTime(phones.get(id)?.active_seconds??readings.get(id)?.active_seconds);
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 5_000); return () => clearInterval(t); }, []);
@@ -96,7 +96,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
     <div className="space-y-4">
       <header>
         <h1 className="text-xl font-bold text-slate-900">Session Tracking</h1>
-        <p className="text-sm text-slate-600">Select an active technician for their dashboard. Use a private shift code below for GPS and phone battery.</p>
+        <p className="text-sm text-slate-600">Select an active technician for their dashboard. Unlock 24-hour history once to show all opted-in GPS and battery readings.</p>
       </header>
       <DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} />
       <React.Fragment key="readings">{panel}</React.Fragment>
