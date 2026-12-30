@@ -113,14 +113,31 @@ interface SupabaseApi {
 }
 
 object SupabaseClientProvider {
+    // Optional public client settings packaged before APK signing, never downloaded.
+    private var deploymentUrl: String? = null
+    private var deploymentKey: String? = null
+    fun loadDeployment(context: android.content.Context) {
+        val config = runCatching {
+            context.assets.open("fleet-client.json").bufferedReader().use {
+                org.json.JSONObject(it.readText())
+            }
+        }.getOrNull() ?: return
+        val url = config.optString("url")
+        val key = config.optString("publishable")
+        if (url.startsWith("https://") && url.endsWith(".supabase.co") && key.startsWith("sb_publishable_")) {
+            deploymentUrl = url
+            deploymentKey = key
+        }
+    }
+
     val supabaseUrl: String
-        get() = runCatching {
+        get() = deploymentUrl ?: runCatching {
             val field = BuildConfig::class.java.getField("SUPABASE_URL")
             (field.get(null) as? String).orEmpty().trim().trimEnd('/')
         }.getOrDefault("")
 
     val supabaseAnonKey: String
-        get() = runCatching {
+        get() = deploymentKey ?: runCatching {
             val field = BuildConfig::class.java.getField("SUPABASE_ANON_KEY")
             (field.get(null) as? String).orEmpty().trim()
         }.getOrDefault("")

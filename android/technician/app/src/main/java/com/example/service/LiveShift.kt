@@ -62,6 +62,7 @@ object LiveShift {
         active=keys
         state.value=Display(keys.viewer,"Connecting…")
         worker=scope.launch {
+            var legacy=false
             val collector=DeviceTelemetryCollector(app)
             try {
                 while(isActive && store.isShiftActive() && store.getShiftStartedAtMs()==keys.start &&
@@ -85,8 +86,14 @@ object LiveShift {
                         body.put("p_start",keys.start).put("p_health",health)
                         ensureActive()
                         check(store.isShiftActive() && store.getShiftStartedAtMs()==keys.start)
-                        send(keys,body)
-                        if(fresh) "Sharing shift GPS and device health" else "Sharing battery · waiting for GPS"
+                        if(!legacy) legacy = !send(keys,body)
+                        if(legacy) {
+                            body.remove("p_health")
+                            body.remove("p_start")
+                            check(send(keys,body))
+                        }
+                        if(legacy) "Code-only sharing · send your code to dispatch"
+                        else if(fresh) "Sharing shift GPS and device health" else "Sharing battery · waiting for GPS"
                     }.getOrElse { "Update failed · retrying automatically" }
                     synchronized(this@LiveShift) { if(active===keys) state.value=Display(keys.viewer,message) }
                     withTimeoutOrNull(15_000L) { wake.receive() }
@@ -114,13 +121,19 @@ object LiveShift {
         }
     }
 
-    private fun send(keys:Keys,body:JSONObject) {
+    private fun send(keys:Keys,body:JSONObject): Boolean {
         body.put("p_view",keys.viewer).put("p_write",keys.write).put("p_employee",keys.employee)
-        val rpc=if(body.optBoolean("p_end")) "fleet_share_write" else "fleet_monitor_write"
+        val rpc=if(!body.has("p_start")) "fleet_share_write" else "fleet_monitor_write"
         val request=Request.Builder()
             .url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/$rpc")
             .header("apikey",SupabaseClientProvider.supabaseAnonKey)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        http.newCall(request).execute().use { check(it.isSuccessful && it.body?.string()?.trim()=="true") }
+        http.newCall(request).execute().use {
+            val response=it.body?.string().orEmpty()
+            if(rpc=="fleet_monitor_write" && it.code==404 &&
+                runCatching { JSONObject(response).optString("code") }.getOrNull()=="PGRST202") return false
+            check(it.isSuccessful && response.trim()=="true")
+            return true
+        }
     }
 }

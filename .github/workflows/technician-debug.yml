@@ -1,7 +1,7 @@
 name: FleetOps Technician debug APK
 on:
   push:
-    branches: [feature/technician-app, feature/shift-monitor-v2]
+    branches: [feature/technician-app]
     paths:
       - 'android/technician/**'
       - '.github/workflows/technician-debug.yml'

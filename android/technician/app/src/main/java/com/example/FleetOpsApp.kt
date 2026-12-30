@@ -20,6 +20,7 @@ class FleetOpsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.data.remote.SupabaseClientProvider.loadDeployment(this)
         container = AppContainer(this)
         val store = container.sessionStore
         if (store.loadSession()?.isOfflineSandbox == true) {
