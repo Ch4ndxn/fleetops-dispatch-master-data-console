@@ -5,14 +5,17 @@ export async function sheetFeed(id:string) {
   const ranges:Record<string,number>={Part_Master:4,City_Inventory:5,Calc_Transit:5,Calc_Usage:5,Refill_Plan:5,Part_Wise_Order_Plan:8,Settings:13};
   await Promise.all(Object.entries(ranges).map(async ([sheet,start])=>{
     const single=sheet==='Settings';
-    const params=new URLSearchParams({sheet,range:single?'E13:E13':'A'+start+':Q',headers:single?'0':'1',tqx:'out:json'});
+    try {
+    const params=new URLSearchParams({sheet,range:single?'E13:E13':'A'+start+':Q3000',headers:single?'0':'1',tqx:'out:json'});
     const res=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/gviz/tq?'+params,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(30000)});
-    if(!res.ok) throw Error(sheet);
+    if(!res.ok) throw Error('HTTP '+res.status);
     const raw=await res.text();
     const table=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)).table;
+    if(!table?.rows?.length)throw Error("No rows returned. Check tab permissions and range.");
     const data=table.rows.map((r:any)=>table.cols.map((_:any,i:number)=>r.c[i]?.v??null));
     const pad=Array.from({length:start-1},()=>[] as any[]);
     sheets[sheet]=single?[...pad,[null,null,null,null,data[0][0]]]:[...pad,table.cols.map((c:any)=>c.label),...data];
+    } catch(e){throw Error(sheet+" — "+(e instanceof Error?e.message:"Read failed"))}
   }));
   return combine(sheets);
 }
@@ -20,7 +23,7 @@ export async function sheetFeed(id:string) {
 export function combine(sheets:Record<string,any[][]>){
   const read=(name:string)=>sheets[name];
   const clean = (v:any) => String(v || '').trim();
-  const num = (v:any) => Number.isFinite(v) ? v : null;
+  const num = (v:any) => Number.isFinite(v) ? v : typeof v==="string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
   const master = new Map();
   for(const r of read('Part_Master').slice(4)){
     const code=clean(r[0]);
