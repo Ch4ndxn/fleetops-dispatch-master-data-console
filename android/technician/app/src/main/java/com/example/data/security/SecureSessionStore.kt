@@ -128,9 +128,9 @@ class SecureSessionStore(context: Context) {
         return token
     }
 
-    fun historyEnabled(employee:String) = prefs.getBoolean("history7_v1_"+employee,false)
+    fun historyEnabled(employee:String) = prefs.getBoolean("auto_shift_v2_"+employee,false)
     fun rememberHistory(employee:String, enabled:Boolean) {
-        prefs.edit().putBoolean("history7_v1_"+employee,enabled).apply()
+        prefs.edit().putBoolean("auto_shift_v2_"+employee,enabled).apply()
     }
 
     fun saveSharing(value: String?) {

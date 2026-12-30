@@ -140,6 +140,8 @@ fun HomeScreen(
         }
     }
 
+    val store = (context.applicationContext as com.example.FleetOpsApp).container.sessionStore
+    var askSharing by remember(session.employeeId) { mutableStateOf(false) }
     val fgPermissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -149,7 +151,7 @@ fun HomeScreen(
         else android.widget.Toast.makeText(context, "Allow location in Android settings to start a shift.", android.widget.Toast.LENGTH_LONG).show()
     }
 
-    fun triggerStartShift() {
+    fun requestShiftPermissions() {
         if (listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 .any { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }) {
             onStartShift()
@@ -164,6 +166,18 @@ fun HomeScreen(
         }.toTypedArray()
         fgPermissionsLauncher.launch(perms)
     }
+    if (askSharing) AlertDialog(
+        onDismissRequest = { askSharing = false },
+        title = { Text("Automatic shift sharing") },
+        text = { Text(stringResource(R.string.disclosure_location_body)) },
+        confirmButton = { TextButton(onClick = {
+            askSharing = false
+            store.rememberHistory(session.employeeId,true)
+            requestShiftPermissions()
+        }) { Text("Allow and start shift") } },
+        dismissButton = { TextButton(onClick = { askSharing = false }) { Text("Cancel") } }
+    )
+
 
     val assignedCount = tickets.count { !it.selfAssignable && it.status in listOf("ASSIGNED", "ACCEPTED", "TRAVELLING", "ARRIVED", "PAUSED", "DIAGNOSIS", "IN_PROGRESS", "REPAIR_RESUMED", "SPARE_RECEIVED", "PENDING_SPARES") }
     val nearbyCount = tickets.count { it.selfAssignable || it.assignedTechId.isBlank() }
@@ -281,7 +295,7 @@ fun HomeScreen(
                                 }
                             }
                             Button(
-                                onClick = { if (isShiftActive) onEndShift() else triggerStartShift() },
+                                onClick = { if (isShiftActive) onEndShift() else if (session.isOfflineSandbox || store.historyEnabled(session.employeeId)) requestShiftPermissions() else askSharing = true },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isShiftActive) Color(0xFFDC2626) else Emerald500,
                                     contentColor = if (isShiftActive) Color.White else Navy950,
@@ -354,7 +368,7 @@ fun HomeScreen(
         }
 
         if (isShiftActive) {
-            item { ShiftSharing(session, telemetry, trackingState) }
+            item { ShiftSharing(session, telemetry, trackingState, onEndShift) }
         }
 
         // Current Centre & Attendance Card
