@@ -1,3 +1,4 @@
+import {TrackingAccess,useTrackingSession} from './components/tracking/TrackingAccess';
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { ImportType, Technician, Center, ImportJob } from './types';
 import { subscribeToDataChanges } from './services/storage';
@@ -211,7 +212,8 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('OVERVIEW');
+  const session=useTrackingSession();
+  const [activeTab, setActiveTab] = useState<NavTab>(()=>window.location.hash==='#/sessions'?'SESSION TRACKING':'OVERVIEW');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [, setRerenderTrigger] = useState(0);
 
@@ -308,11 +310,11 @@ export default function App() {
         {/* User / Org badge */}
         <div className="p-3.5 border-t border-slate-800 bg-slate-950/60 text-xs">
           <div className="text-slate-400 text-[11px] font-mono truncate">
-            chandanchatterjee4455@gmail.com
+            {session?.user.email || 'FleetOps'}
           </div>
-          <div className="text-emerald-400 font-medium text-[10px] flex items-center gap-1.5 mt-0.5">
-            <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></span>
-            Ops Supervisor (Active)
+          <div className="text-slate-300 font-medium text-[10px] flex items-center gap-1.5 mt-0.5">
+            
+            {session===undefined?'Checking session…':session?'Signed in':'Not signed in'}
           </div>
         </div>
       </aside>
@@ -412,16 +414,16 @@ export default function App() {
           )}
 
           {activeTab === 'LIVE TRACKING' && (
-            <LiveTrackingPage />
+            <TrackingAccess key={session?.user.id || 'guest'} session={session}><LiveTrackingPage /></TrackingAccess>
           )}
 
           {activeTab === 'INVENTORY' && (
             <InventoryPage />
           )}
 
-          {activeTab === 'SESSION TRACKING' && <SessionTrackingPage />}
+          {activeTab === 'SESSION TRACKING' && <TrackingAccess key={session?.user.id || 'guest'} session={session}><SessionTrackingPage /></TrackingAccess>}
           {activeTab === 'TECH TRACKING' && (
-            <TechnicianTrackingPage />
+            <TrackingAccess key={session?.user.id || 'guest'} session={session}><TechnicianTrackingPage /></TrackingAccess>
           )}
 
           {activeTab === 'VISIT LOG' && (

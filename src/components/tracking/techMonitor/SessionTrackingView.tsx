@@ -89,7 +89,7 @@ export const SessionTrackingView: React.FC<Props> = ({
       byEid.set(id, readings.get(id) ?? r);
     }
     for (const [id, r] of readings.entries()) {
-      if (!byEid.has(id) && !r.saved) {
+      if (!byEid.has(id)) {
         byEid.set(id, r);
       }
     }
@@ -185,10 +185,10 @@ export const SessionTrackingView: React.FC<Props> = ({
           <p className="text-xs text-slate-500 mt-0.5">
             {openStatus === 'active'
               ? 'Live Android phone sessions, battery health, active duration, and center vs. travel time'
-              : 'Waiting for open phone feed — use manual roster or shift codes below if needed'}
+              : 'Checking Android phone updates…'}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {hasSharedTotals() ? 'Shared staff totals where available · Other times are browser estimates' : 'Times are browser estimates. Staff can sign in under Spare Inventory for shared totals.'}
+            {hasSharedTotals() ? 'Shared staff totals where available · Other times are browser estimates' : 'Times are browser estimates until shared totals arrive.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -202,7 +202,7 @@ export const SessionTrackingView: React.FC<Props> = ({
             }`}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${openStatus === 'active' ? 'text-emerald-600' : 'text-slate-400'}`} />
-            {openStatus === 'active' ? 'Open feed · 5s refresh' : openStatus === 'error' ? 'Retrying feed…' : 'Open feed unavailable'}
+            {openStatus === 'active' ? 'Phone feed · 5s refresh' : openStatus === 'error' ? 'Retrying feed…' : 'Open feed unavailable'}
           </span>
         </div>
       </div>
@@ -220,7 +220,7 @@ export const SessionTrackingView: React.FC<Props> = ({
             <Clock className="w-4 h-4 text-slate-400" />
           </div>
           <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{stats.total}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Reporting via open feed</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Latest and saved readings</div>
         </button>
 
         <button
@@ -308,7 +308,7 @@ export const SessionTrackingView: React.FC<Props> = ({
           </div>
           <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
             {sessions.length === 0
-              ? 'Active Android check-ins from the open feed will appear here automatically every 5 seconds.'
+              ? 'No recent phone data. Check that the technician has started a shift and enabled sharing.'
               : 'Try clearing your search or switching back to All sessions.'}
           </p>
           {sessions.length > 0 && (
@@ -374,7 +374,7 @@ export const SessionTrackingView: React.FC<Props> = ({
                       {s.row.charging === false && <span className="font-normal text-slate-500">· On battery</span>}
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      Phone updated {formatDateTime(s.row.seen_at)}
+                      {s.row.saved ? 'Saved reading' : 'Phone updated'} {formatDateTime(s.row.seen_at)}
                     </span>
                   </div>
                   <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -480,7 +480,7 @@ export const SessionTrackingView: React.FC<Props> = ({
         >
           <div>
             <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Manual Roster, Shift Codes & 24-Hour History
+              History and optional shift tools
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
               Staff history · last 7 days, dispatcher roster and legacy shift access
