@@ -55,7 +55,7 @@ function sameDay(a: Date, b: Date) {
 /** "Live — Updated 12 seconds ago", "Stale — Last updated 7 minutes ago", "Offline — Last seen today at 10:45 AM". */
 export function describeFreshness(ts: string | null | undefined, now = Date.now()): string {
   const f = classifyFreshness(ts, now);
-  if (f === 'none' || !ts) return 'No location received';
+  if (f === 'none' || !ts) return 'No GPS available';
   if (f === 'live')    return `Live — Updated ${formatAgo(ts, now)}`;
   if (f === 'delayed') return `Delayed — Last updated ${formatAgo(ts, now)}`;
   if (f === 'stale')   return `Stale — Last updated ${formatAgo(ts, now)}`;
@@ -88,7 +88,7 @@ export function formatDistance(m: number): string {
 }
 
 // ── Route segmentation (never bridges gaps) ─────────────────────
-export interface HistoryPoint { lat: number; lng: number; accuracy: number | null; recorded_at: string }
+export interface HistoryPoint { segment?: number; lat: number; lng: number; accuracy: number | null; recorded_at: string }
 
 export interface RouteSummary {
   segments: [number, number][][];
@@ -110,7 +110,7 @@ export function summariseRoute(points: HistoryPoint[]): RouteSummary {
   for (const p of points) {
     if (prev) {
       const dt = new Date(p.recorded_at).getTime() - new Date(prev.recorded_at).getTime();
-      if (dt > ROUTE_GAP_MS) {
+      if (dt > ROUTE_GAP_MS || p.segment !== prev.segment) {
         if (cur.length) segments.push(cur);
         cur = [];
         gaps.push({ from: prev.recorded_at, to: p.recorded_at, ms: dt });
@@ -151,3 +151,4 @@ export function dedupeTechnicians<T extends { id: string; employeeId: string; up
   }
   return Array.from(byEid.values()).map(v => ({ tech: v.tech, ids: v.ids }));
 }
+

@@ -1,3 +1,4 @@
+import {useHistoryAccess} from './HistoryAccess';
 import {activeTime} from './activeTime';
 import React, {useEffect, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
@@ -5,16 +6,17 @@ import type {LatestLocation} from './useLatestLocations';
 import {normEid} from './monitorUtils';
 
 export type Reading = {
-  active_seconds:number|null; employee_id:string; battery:number|null; charging:boolean|null;
+  saved?:boolean; battery_at?:string|null; active_seconds?:number|null; employee_id:string; battery:number|null; charging:boolean|null;
   lat:number|null; lng:number|null; accuracy:number|null; fix_at:string|null; seen_at:string;
 };
 
 export function batteryText(row?: Reading) {
   if (row?.battery == null) return 'Battery unavailable';
-  return row.battery + '%' + (row.charging ? ' · Charging' : row.charging === false ? ' · On battery' : '');
+  return (row.saved?'Last saved · ':'') + row.battery + '%' + (row.charging ? ' · Charging' : row.charging === false ? ' · On battery' : '');
 }
 
 export function useShifts(base:Map<string,LatestLocation>) {
+  const {access,allowed,saved}=useHistoryAccess();
   const cacheKey='fleetops.selectedShifts.v1';
   const [codes,setCodes]=useState<string[]>(()=>{
     try {
@@ -60,19 +62,33 @@ export function useShifts(base:Map<string,LatestLocation>) {
   },[codes]);
   const readings=new Map<string,Reading>();
   const locations=new Map(base);
+  const addLocation=(row:Reading)=>{
+    const key=normEid(row.employee_id);
+    if(row.lat==null||row.lng==null||!row.fix_at)return;
+    const previous=locations.get(key);
+    if(previous && Date.parse(previous.updated_at)>=Date.parse(row.fix_at))return;
+    locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
+  };
   for(const [code,row] of Object.entries(rows)){
     if(!codes.includes(code) || Date.now()-Date.parse(row.seen_at)>300000) continue;
     const key=normEid(row.employee_id);
     const old=readings.get(key);
     if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at))continue;
     readings.set(key,row);
-    if(row.lat!=null && row.lng!=null && row.fix_at) {
-      locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
-    } else locations.delete(key);
+    addLocation(row);
   }
-  const panel=<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
+  const selectedCount=readings.size;
+  if(allowed)for(const row of saved){
+    const key=normEid(row.employee_id);
+    const live=readings.get(key);
+    if(!live||Date.parse(row.seen_at)>Date.parse(live.seen_at)){
+      readings.set(key,{...row,saved:true,active_seconds:live?.active_seconds});
+    }
+    addLocation(row);
+  }
+  const panel=<>{access}<section className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <h2 className="font-semibold">Private shift readings</h2>
-    <p className="text-sm">{codes.length ? readings.size+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
+    <p className="text-sm">{codes.length ? selectedCount+' active in your selection · '+codes.length+' codes selected' : 'No private readings selected. Use Send code in the technician app to add a shift. The Live filter measures GPS freshness.'}</p>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{
       e.preventDefault();
       const code=input.match(/\b[a-f0-9]{32}\b/i)?.[0].toLowerCase();
@@ -94,6 +110,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     })}
     <label className="text-xs text-slate-600"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} /> Keep codes through refreshes in this tab. Leave off on shared computers.</label>
     {storageError && remember && <p>Tab storage unavailable. Re-enter codes after refreshing.</p>}
-  </section>;
-  return {locations,readings,panel};
+  </section></>;
+  return {locations,readings,panel,allowed};
 }
+

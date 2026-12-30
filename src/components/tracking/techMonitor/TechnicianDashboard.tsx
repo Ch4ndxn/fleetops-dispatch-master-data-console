@@ -31,6 +31,7 @@ interface VisitRow {
 }
 
 interface Props {
+  historyAllowed?:boolean;
   activeDuration?:string;
   reading?:Reading;
   tech: Technician;
@@ -56,7 +57,7 @@ const Empty: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
   </div>
 );
 
-export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, activeDuration, reading, technicians, onSelect, onBack }) => {
+export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, historyAllowed, activeDuration, reading, technicians, onSelect, onBack }) => {
   const eid = normEid(tech.employeeId);
   const [tab, setTab] = useState<DashTab>('Overview');
   const [, setTick] = useState(0);
@@ -92,6 +93,8 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
   }, [eid]);
 
   // ── Derived location facts ─────────────────────────────────────
+  const gpsStatus=reading?'Waiting for a GPS fix':'No GPS available';
+  const gpsHelp=reading?'Phone data is available. Check Android Location and precise location permission.':'Enter the current private shift code above, or sign in for saved readings from consenting shifts. Live access expires after five minutes without an update.';
   const freshness = classifyFreshness(location?.updated_at);
   const style = FRESHNESS_STYLE[freshness];
   const nearest = useMemo(() => {
@@ -123,7 +126,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
   const mapsUrl = location ? `https://www.google.com/maps?q=${location.lat},${location.lng}` : null;
 
   // ── Route history ──────────────────────────────────────────────
-  const [from, setFrom] = useState(today);
+  const [from, setFrom] = useState(historyAllowed?localDate(new Date(Date.now()-86400000)):today);
   const [to, setTo] = useState(today);
   const [startT, setStartT] = useState('00:00');
   const [endT, setEndT] = useState('23:59');
@@ -136,8 +139,17 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
   const loadHistory = useCallback(async () => {
     if (!supabase) { setHistState('error'); setHistMsg('Database is not configured.'); return; }
     setHistState('loading');
+    if(!from||!to||!startT||!endT){setHistState('error');setHistMsg('Choose dates and times.');return;}
     const lo = new Date(`${from}T${startT}:00`).toISOString();
     const hi = new Date(`${to}T${endT}:59`).toISOString();
+    if(lo>hi){setHistState('error');setHistMsg('Choose a valid date range.');return;}
+    if(historyAllowed){
+      const {data,error}=await supabase.rpc('fleet_history_read',{p_employee:eid,p_from:lo,p_to:hi});
+      if(error||!Array.isArray(data)){setHist([]);setHistState('error');setHistMsg('Check manager access and reload.');return;}
+      if(data.length){
+        setHist(data);setTruncated(false);setHistState('ok');setFocusToken(t=>t+1);return;
+      }
+    }
     const { data, error } = await supabase.from('tech_location_history')
       .select('lat,lng,accuracy,recorded_at').eq('employee_id', eid)
       .gte('recorded_at', lo).lte('recorded_at', hi)
@@ -151,10 +163,11 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
     setTruncated((data?.length ?? 0) >= HIST_LIMIT);
     setHistState('ok');
     setFocusToken(t => t + 1);
-  }, [eid, from, to, startT, endT]);
+  }, [eid, from, to, startT, endT,historyAllowed]);
 
   useEffect(() => { if (tab === 'Route History') void loadHistory(); /* eslint-disable-next-line */ }, [tab, eid]);
-  const route = useMemo(() => summariseRoute(hist), [hist]);
+  const minute=Math.floor(Date.now()/60000);
+  const route = useMemo(() => summariseRoute(hist.filter(h=>h.segment==null || Date.parse(h.recorded_at)>Date.now()-86400000)), [hist,minute]);
 
   // ── Render ─────────────────────────────────────────────────────
   return (
@@ -187,7 +200,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <div className="text-xs text-slate-500">{eid} · {tech.city}{tech.zone ? ` · ${tech.zone}` : ''}{tech.vendor ? ` · ${tech.vendor}` : ''}</div>
         </div>
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${style.badge}`}>
-          {describeFreshness(location?.updated_at)}
+          {location?describeFreshness(location.updated_at):gpsStatus}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {tech.phone && (
@@ -230,7 +243,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <Field label="Today's attendance" value={todayAttendance ? todayAttendance.status : 'Not marked'} muted={!todayAttendance} />
             <Field label="Current centre" value={currentCentre ?? (lastKnownCentre ? `Last known near ${lastKnownCentre}` : '—')} muted={!currentCentre && !lastKnownCentre} />
             <Field label="Last visited centre" value={lastVisited ?? '—'} muted={!lastVisited} />
-            <Field label="Last GPS update" value={location ? `${formatDateTime(location.updated_at)} (${formatAgo(location.updated_at)})` : 'No location received'} muted={!location} />
+            <Field label="Last GPS update" value={location ? `${formatDateTime(location.updated_at)} (${formatAgo(location.updated_at)})` : gpsStatus} muted={!location} />
             <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
             <Field label="Battery" value={batteryText(reading)} muted={reading?.battery==null} />
             <Field label="Speed" value={UNAVAILABLE} muted />
@@ -246,7 +259,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           </div>
           <div className="lg:col-span-3">
             {marker ? <TechMap marker={marker} centers={centers.map(c => ({ lat: c.latitude, lng: c.longitude, name: c.name }))} height={320} />
-                    : <Empty title="No location received" hint="This technician has not shared a GPS location yet. No position is assumed." />}
+                    : <Empty title={gpsStatus} hint={gpsHelp} />}
           </div>
         </div>
       )}
@@ -254,7 +267,13 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
       {/* ── Live Location ── */}
       {tab === 'Live Location' && (
         <div className="space-y-3">
-          {!location ? <Empty title="No location received" hint="The marker appears as soon as the technician starts sharing GPS from the tracker page." /> : (
+          {!location ? <>
+            <div className="bg-white border rounded-xl p-4 grid gap-3 sm:grid-cols-2">
+              <Field label="Battery / charging" value={batteryText(reading)} />
+              <Field label="Phone update" value={reading?formatDateTime(reading.battery_at||reading.seen_at):'No accessible reading'} />
+            </div>
+            <Empty title={gpsStatus} hint={gpsHelp} />
+          </> : (
             <>
               <div className="rounded-xl border border-slate-200 bg-white p-4 grid sm:grid-cols-3 gap-4">
                 <Field label="Status" value={describeFreshness(location.updated_at)} />
@@ -305,6 +324,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <button onClick={() => void loadHistory()} className="text-xs px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Load route</button>
           </div>
 
+          <p className="text-xs text-slate-600">{historyAllowed?'Shows opted-in Android fixes from the past 24 hours. If none are available, web tracker records are shown.':'Sign in above for opted-in Android history. Only web tracker records are shown here.'}</p>
           {histState === 'loading' && <Empty title="Loading recorded route…" />}
           {histState === 'missing' && (
             <Empty title="Route history is not enabled yet"
@@ -312,7 +332,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           )}
           {histState === 'error' && <Empty title="Could not load route history" hint={histMsg} />}
           {histState === 'ok' && route.points === 0 && (
-            <Empty title="No recorded location data for this period" hint="No route is drawn and no movement is assumed for times without recorded fixes." />
+            <Empty title="No recorded location data for this period" hint="Android routes require manager sign-in and the technician’s history opt-in. Earlier private shifts cannot be reconstructed." />
           )}
           {histState === 'ok' && route.points > 0 && (
             <>
@@ -436,7 +456,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
       {/* ── Device Health ── */}
       {tab === 'Device Health' && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 grid sm:grid-cols-3 gap-4">
-          <Field label="Last GPS update" value={location ? formatDateTime(location.updated_at) : 'No location received'} muted={!location} />
+          <Field label="Last GPS update" value={location ? formatDateTime(location.updated_at) : gpsStatus} muted={!location} />
           <Field label="GPS accuracy" value={location?.accuracy != null ? `±${Math.round(location.accuracy)} m` : UNAVAILABLE} muted={location?.accuracy == null} />
           <Field label="Device model" value={UNAVAILABLE} muted />
           <Field label="Android version" value={UNAVAILABLE} muted />
@@ -446,7 +466,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           <Field label="GPS permission" value={UNAVAILABLE} muted />
           <Field label="Network" value={UNAVAILABLE} muted />
           <p className="sm:col-span-3 text-xs text-slate-400">
-            {reading ? 'Phone updated '+formatDateTime(reading.seen_at) : 'Enter a private shift code above for phone readings. Older GPS-only shares do not include battery.'}
+            {reading ? 'Phone updated '+formatDateTime(reading.battery_at||reading.seen_at) : 'Enter a private shift code above for phone readings. Older GPS-only shares do not include battery.'}
           </p>
         </div>
       )}
@@ -474,3 +494,4 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
     </div>
   );
 };
+

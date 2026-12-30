@@ -82,9 +82,11 @@ export const TechMap: React.FC<Props> = ({
     if (!map) return;
     const pts = segments.flat();
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 16 });
+    else if (pts.length === 1) map.setView(pts[0], 15);
     else if (marker) map.setView([marker.lat, marker.lng], 15);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusToken]);
 
   return <div ref={elRef} style={{ height }} className="w-full rounded-xl border border-slate-200 overflow-hidden z-0" />;
 };
+

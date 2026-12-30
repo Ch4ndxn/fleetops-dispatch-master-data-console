@@ -26,7 +26,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   const idsFor = (eid: string) => deduped.find(d => normEid(d.tech.employeeId) === eid)?.ids ?? [];
 
   const { locations:legacy, status, loaded, error } = useLatestLocations();
-  const {locations,readings,panel}=useShifts(legacy);
+  const {locations,readings,panel,allowed}=useShifts(legacy);
   const [connected,setConnected]=useState<Row[]>([]);
   const times=new Map(connected.map(r=>[normEid(r.employee_id),r.active_seconds] as const));
   const duration=(id:string)=>activeTime(times.get(id)??readings.get(id)?.active_seconds);
@@ -72,7 +72,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
   const selectedTech = selected ? technicians.find(t => normEid(t.employeeId) === selected) : null;
   if (selectedTech) {
     return (
-      <div className="space-y-4"><DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} /><React.Fragment key="readings">{panel}</React.Fragment><TechnicianDashboard
+      <div className="space-y-4"><DispatcherRoster key="dispatcher" onRows={setConnected} people={technicians} select={setSelected} /><React.Fragment key="readings">{panel}</React.Fragment><TechnicianDashboard key={selected+String(allowed)} historyAllowed={allowed}
         activeDuration={duration(selected!)} reading={readings.get(selected!)}
         tech={selectedTech}
         techIds={idsFor(selected!)}
@@ -211,3 +211,4 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
     </div>
   );
 };
+
