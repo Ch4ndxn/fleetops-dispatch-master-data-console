@@ -1,7 +1,7 @@
 name: Inventory database integration
 on:
   push:
-    branches: [feature/database-inventory]
+    branches: [feature/carried-stock]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,4 +18,4 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
-      - run: npm install --prefix tests --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/console.mjs
+      - run: npm install --prefix tests --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/console.mjs && node tests/carry.mjs && node tests/source.mjs
