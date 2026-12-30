@@ -483,7 +483,7 @@ export const SessionTrackingView: React.FC<Props> = ({
               Manual Roster, Shift Codes & 24-Hour History
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              Optional: upload FleetOps-Dispatcher HTML, paste a shift code, or unlock 24-hour history JSON
+              Staff history · last 7 days, dispatcher roster and legacy shift access
             </div>
           </div>
           {legacyExpanded ? (

@@ -6,6 +6,14 @@ import type {Reading} from './ShiftPanel';
 let currentKey='';
 export function useHistoryAccess(){
  const [key,setKey]=useState(currentKey);
+ useEffect(()=>{
+  if(!supabase)return;
+  const sub=supabase.auth.onAuthStateChange((_,session)=>{
+    if(!session){ setKey(k=>k==='staff7'?'':k); }
+    else setKey(k=>k||'staff7');
+  });
+  return ()=>sub.data.subscription.unsubscribe();
+ },[]);
  const [notice,setNotice]=useState('');
  const [allowed,setAllowed]=useState(false);
  const [saved,setSaved]=useState<Reading[]>([]);
@@ -22,35 +30,36 @@ export function useHistoryAccess(){
  }
  useEffect(()=>{
   const db=supabase;
-  if(!key)return;
+  if(!key){setSaved([]);setAllowed(false);return;}
   if(!db){lock('Database unavailable.');return;}
   let stopped=false,timer:number;
   const load=async()=>{
    const abort=new AbortController();
    const timeout=window.setTimeout(()=>abort.abort(),20000);
    try{
-    const {data,error}=await db.rpc('fleet_history_key_read',{p_key:key,p_employee:null}).abortSignal(abort.signal);
+    const {data,error}=await (key==='staff7'?db.rpc('fleet_history7_read',{}):db.rpc('fleet_history_key_read',{p_key:key,p_employee:null})).abortSignal(abort.signal);
     if(stopped)return;
-    if(error?.code==='42501'){lock('Access denied. Choose a valid private history file.');return;}
+    if(error?.code==='42501'){lock(key==='staff7'?'Staff access required.':'Choose a valid private history file.');return;}
     if(error||!Array.isArray(data))throw Error();
-    currentKey=key;setAllowed(true);setSaved(data);setNotice('');
+    currentKey=key==='staff7'?'':key;setAllowed(true);setSaved(data);setNotice('');
    }catch{
     if(!stopped){setSaved([]);setAllowed(false);setNotice('Could not refresh history. Retrying…');}
    }finally{clearTimeout(timeout);}
-   if(!stopped)timer=window.setTimeout(load,5000);
+   if(!stopped)timer=window.setTimeout(load,key==='staff7'?30000:5000);
   };
   void load();
   return ()=>{stopped=true;clearTimeout(timer);};
  },[key]);
  const access=<section className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-  <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">24-hour history</h2>
+  <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{key && key!=='staff7'?'Legacy 24-hour history':'Last 7 days · staff history'}</h2>
    {key && <button className="text-sm underline" onClick={()=>lock()}>Lock history</button>}
   </div>
-  <p className="text-sm text-slate-600">Only shifts with Optional 24-hour history enabled in Android 1.0.8 or later appear here. Each reading expires after 24 hours.</p>
+  <p className="text-sm text-slate-600">Android 1.0.9 saves opted-in shift readings for seven days. Sign in under Spare Inventory with your authorized staff email.</p>
   {!key && <>
-   <p className="text-sm">Choose FleetOps-History-Access.json to view saved GPS, battery and routes. Keep this file private. Unlock once for Live, Technician and Session Tracking. Lock or refresh to clear access.</p>
+   <p className="text-sm">For older Android 1.0.8 shifts only, use the private history file for the last 24 hours.</p>
    <input type="file" accept=".json" className="w-full text-sm" aria-label="Choose private history file" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void unlock(f);}}/>
   </>}
+  {!key && <button className="text-sm underline" onClick={()=>setKey('staff7')}>Check staff access</button>}
   {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
   {allowed && <p className="text-sm text-emerald-800">History unlocked · {saved.length} technicians with saved updates</p>}
   {allowed && saved.map(row=>{

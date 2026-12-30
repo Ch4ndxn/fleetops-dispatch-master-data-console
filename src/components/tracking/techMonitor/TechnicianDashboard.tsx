@@ -131,7 +131,10 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
   const mapsUrl = location ? `https://www.google.com/maps?q=${location.lat},${location.lng}` : null;
 
   // ── Route history ──────────────────────────────────────────────
-  const [from, setFrom] = useState(historyAllowed?localDate(new Date(Date.now()-86400000)):today);
+  const sevenDays=historyAllowed && historyKey==='staff7';
+  const windowMs=sevenDays?604800000:86400000;
+  const [phoneLog,setPhoneLog]=useState<{recorded_at:string;battery:number|null;charging:boolean|null}[]>([]);
+  const [from, setFrom] = useState(historyAllowed?localDate(new Date(Date.now()-windowMs)):today);
   const [to, setTo] = useState(today);
   const [startT, setStartT] = useState('00:00');
   const [endT, setEndT] = useState('23:59');
@@ -143,16 +146,17 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
   const loadHistory = useCallback(async () => {
     if (!supabase) { setHistState('error'); setHistMsg('Database is not configured.'); return; }
-    setHistState('loading');
+    setPhoneLog([]);setHist([]);setHistState('loading');
     if(!from||!to||!startT||!endT){setHistState('error');setHistMsg('Choose dates and times.');return;}
     const lo = new Date(`${from}T${startT}:00`).toISOString();
     const hi = new Date(`${to}T${endT}:59`).toISOString();
     if(lo>hi){setHistState('error');setHistMsg('Choose a valid date range.');return;}
     if(historyAllowed && historyKey){
-      const {data,error}=await supabase.rpc('fleet_history_key_read',{p_key:historyKey,p_employee:eid,p_from:lo,p_to:hi});
+      const {data,error}=sevenDays?await supabase.rpc('fleet_history7_read',{p_employee:eid,p_from:lo,p_to:hi}):await supabase.rpc('fleet_history_key_read',{p_key:historyKey,p_employee:eid,p_from:lo,p_to:hi});
       if(error||!Array.isArray(data)){setHist([]);setHistState('error');setHistMsg('Check history access and reload.');return;}
       if(data.length){
-        setHist(data);setTruncated(false);setHistState('ok');setFocusToken(t=>t+1);return;
+        if(sevenDays)setPhoneLog(data);
+        setHist(data.filter((r:HistoryPoint)=>r.lat!=null&&r.lng!=null));setTruncated(false);setHistState('ok');setFocusToken(t=>t+1);return;
       }
     }
     const { data, error } = await supabase.from('tech_location_history')
@@ -172,7 +176,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
   useEffect(() => { if (tab === 'Route History') void loadHistory(); /* eslint-disable-next-line */ }, [tab, eid]);
   const minute=Math.floor(Date.now()/60000);
-  const route = useMemo(() => summariseRoute(hist.filter(h=>h.segment==null || Date.parse(h.recorded_at)>Date.now()-86400000)), [hist,minute]);
+  const route = useMemo(() => summariseRoute(hist.filter(h=>h.segment==null || Date.parse(h.recorded_at)>Date.now()-windowMs)), [hist,minute,windowMs]);
 
   // ── Render ─────────────────────────────────────────────────────
   return (
@@ -338,7 +342,16 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
             <button onClick={() => void loadHistory()} className="text-xs px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Load route</button>
           </div>
 
-          <p className="text-xs text-slate-600">{historyAllowed?'Shows opted-in Android fixes from the past 24 hours. If none are available, web tracker records are shown.':'Unlock history above for opted-in Android history. Only web tracker records are shown here.'}</p>
+          <p className="text-xs text-slate-600">{sevenDays?'Last 7 days · Android route and phone history, sampled by minute. Web routes appear if no Android records match.':historyAllowed?'Shows opted-in Android fixes from the past 24 hours. If none are available, web tracker records are shown.':'Unlock history above for opted-in Android history. Only web tracker records are shown here.'}</p>
+          {sevenDays && phoneLog.length>0 && <details className="rounded-lg border p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Battery and charging history · last 7 days</summary>
+            <div className="max-h-64 overflow-auto mt-2 text-sm">
+            {phoneLog.filter(r=>Date.parse(r.recorded_at)>Date.now()-windowMs).reverse().map((r,i)=>
+              <div key={i} className="flex justify-between gap-2 py-1 border-b">
+                <time>{formatDateTime(r.recorded_at)}</time><span>{r.battery==null?'—':r.battery+'%'} {r.charging==null?'':r.charging?'· Charging':'· On battery'}</span>
+              </div>)}
+            </div>
+          </details>}
           {histState === 'loading' && <Empty title="Loading recorded route…" />}
           {histState === 'missing' && (
             <Empty title="Route history is not enabled yet"
@@ -346,7 +359,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           )}
           {histState === 'error' && <Empty title="Could not load route history" hint={histMsg} />}
           {histState === 'ok' && route.points === 0 && (
-            <Empty title="No recorded location data for this period" hint="Android routes require a private history file and the technician’s history opt-in. Earlier private shifts cannot be reconstructed." />
+            <Empty title="No recorded location data for this period" hint="Android history starts when a technician enables it during a shift." />
           )}
           {histState === 'ok' && route.points > 0 && (
             <>
