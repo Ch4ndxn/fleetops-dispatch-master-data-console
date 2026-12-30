@@ -62,6 +62,20 @@ export function useShifts(base:Map<string,LatestLocation>) {
     void poll();
     return ()=>{cancelled=true;window.clearTimeout(timer);};
   },[codes]);
+  const [open,setOpen]=useState<Reading[]>([]);
+  useEffect(()=>{
+    const client=supabase; if(!client)return;
+    let stop=false,timer:number;
+    const poll=async()=>{
+      try{
+        const {data,error}=await client.rpc('fleet_open_latest');
+        if(!stop)setOpen(!error&&Array.isArray(data)?data:[]);
+      }catch{if(!stop)setOpen([]);}
+      if(!stop)timer=window.setTimeout(poll,5000);
+    };
+    void poll();
+    return ()=>{stop=true;window.clearTimeout(timer);};
+  },[]);
   const readings=new Map<string,Reading>();
   const locations=new Map(base);
   const addLocation=(row:Reading)=>{
@@ -77,6 +91,12 @@ export function useShifts(base:Map<string,LatestLocation>) {
     const old=readings.get(key);
     if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at))continue;
     readings.set(key,row);
+    addLocation(row);
+  }
+  for(const row of open){
+    const key=normEid(row.employee_id);
+    const old=readings.get(key);
+    if(!old||Date.parse(row.seen_at)>Date.parse(old.seen_at))readings.set(key,{...row,active_seconds:old?.active_seconds});
     addLocation(row);
   }
   const selectedCount=readings.size;
