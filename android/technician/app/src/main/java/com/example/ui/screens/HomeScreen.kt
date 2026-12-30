@@ -171,9 +171,18 @@ fun HomeScreen(
     val pendingSpareCount = tickets.count { it.status == "PENDING_SPARES" }
     val completedCount = tickets.count { it.status in listOf("RESOLVED", "VERIFICATION", "CLOSED") }
 
-    val totalSkus = spareItems.size
-    val totalUnits = spareItems.sumOf { it.availableQty }
-    val lowStockCount = spareItems.count { it.availableQty <= it.minStockLevel }
+    var bagLabel by remember(session.employeeId) { mutableStateOf("View carried parts") }
+    LaunchedEffect(session.employeeId) {
+        while (true) {
+            bagLabel=runCatching {
+                val summary=stockCall(org.json.JSONObject().put("employee",session.employeeId).put("action","summary"))
+                if(summary.has("count")) summary.getInt("count").toString()+" different parts carried" else "View carried parts"
+            }.getOrDefault("View carried parts")
+            delay(30000L)
+        }
+    }
+
+
     val completedStops = routeStops.count { it.completed }
     val routeProgress = if (routeStops.isNotEmpty()) completedStops.toFloat() / routeStops.size else 0f
 
@@ -539,19 +548,13 @@ fun HomeScreen(
                         Column {
                             Text(labels.spareBagSummary, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "$totalSkus SKUs • $totalUnits units available",
+                                text = bagLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    if (lowStockCount > 0) {
-                        StatusPill(
-                            text = "$lowStockCount LOW",
-                            backgroundColor = colors.warningContainer,
-                            contentColor = colors.onWarningContainer,
-                        )
-                    }
+
                 }
             }
         }

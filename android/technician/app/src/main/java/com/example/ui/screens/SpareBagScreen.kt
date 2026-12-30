@@ -10,7 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+
 import androidx.compose.ui.unit.dp
 import com.example.FleetOpsApp
 import com.example.data.remote.SupabaseClientProvider
@@ -23,8 +23,8 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 private val stockClient=OkHttpClient.Builder().followRedirects(false).callTimeout(25,TimeUnit.SECONDS).build()
-private suspend fun stockCall(payload:JSONObject)=withContext(Dispatchers.IO) {
-    val request=Request.Builder().url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/fleet_bag")
+internal suspend fun stockCall(payload:JSONObject)=withContext(Dispatchers.IO) {
+    val request=Request.Builder().url(SupabaseClientProvider.supabaseUrl+"/rest/v1/rpc/fleet_carry")
         .header("apikey",SupabaseClientProvider.supabaseAnonKey)
         .post(JSONObject().put("p",payload).toString().toRequestBody("application/json".toMediaType())).build()
     stockClient.newCall(request).execute().use {
@@ -47,7 +47,8 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
         var filter by remember { mutableStateOf("") }
-        var available by remember { mutableStateOf(true) }
+        var tab by remember { mutableStateOf("City stock") }
+        var action by remember { mutableStateOf("Add") }
         var selected by remember { mutableStateOf<JSONObject?>(null) }
         var pending by remember { mutableStateOf(prefs.getString(employee,null)) }
         fun request(body:JSONObject=JSONObject(),quiet:Boolean=false){
@@ -57,11 +58,11 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
                 try{
                     val sending=body.has("request")
                     if(sending){
-                        val saved=JSONObject(body.toString()).apply{remove("code")}.toString()
+                        val saved=body.toString()
                         check(prefs.edit().putString(employee,saved).commit())
                         pending=saved
                     }
-                    val result=stockCall(body.put("employee",employee).put("device",app.container.sessionStore.stockKey(employee)))
+                    val result=stockCall(body.put("employee",employee))
                     if(sending){
                         prefs.edit().remove(employee).commit()
                         pending=null
@@ -73,8 +74,9 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
                         selected=null
                         message=result.getString("message")
                         inventory=JSONObject()
-                        val updated=stockCall(JSONObject().put("employee",employee).put("device",app.container.sessionStore.stockKey(employee)))
+                        val updated=stockCall(JSONObject().put("employee",employee))
                         inventory=updated
+                        if(body.optString("action")=="Add"){tab="My bag";filter=""}
                     }else{
                         inventory=result
                         if(!quiet)message="Stock refreshed"
@@ -94,14 +96,14 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
         }
         val parts=inventory.rows("parts")
         val jobs=inventory.rows("jobs")
-        val visible=parts.filter { (!available||it.optDouble("qty")>0) &&
+        val visible=parts.filter { (tab=="All" || (if(tab=="My bag") it.optDouble("bag") else it.optDouble("qty"))>0) &&
             (it.optString("name").contains(filter.trim(),true)||it.optString("sku").contains(filter.trim(),true)) }
         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                 Text(inventory.optString("city","Spare Bag"),style=MaterialTheme.typography.titleLarge)
                 TextButton(onClick={request()},enabled=!busy){Text("Refresh")}
             }
-            Text("Shared city stock · "+visible.size+" parts",style=MaterialTheme.typography.labelMedium)
+            Text(employee+" · "+parts.count{it.optDouble("bag")>0}+" different parts carried",style=MaterialTheme.typography.labelMedium)
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
             pending?.let { raw ->
@@ -111,21 +113,28 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
             }
             OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("Search part or code")})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(available,{available=true},{Text("In stock")})
-                FilterChip(!available,{available=false},{Text("All parts")})
+                listOf("City stock","My bag","All").forEach{label->
+                    FilterChip(tab==label,{tab=label;filter=""},{Text(label)})
+                }
             }
-            if(jobs.isEmpty() && parts.isNotEmpty())Text("An open ticket assigned to you is required to record usage.",style=MaterialTheme.typography.bodySmall)
+            if(tab=="My bag"&&jobs.isEmpty())Text("An assigned open ticket is needed to consume parts.",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(visible.isEmpty()&&!busy)item{Text("No matching stock. Try All parts or refresh.")}
+                if(visible.isEmpty()&&!busy)item{Text(if(tab=="My bag") "No matching carried parts. Add parts from City stock." else "No matching stock. Try All or refresh.")}
                 items(visible,key={it.getString("sku")}){part->
                     Card(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp)){
                             Text(part.getString("name"),fontWeight=FontWeight.SemiBold)
                             Text(part.getString("sku"),style=MaterialTheme.typography.bodySmall)
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                                val qty=part.getDouble("qty")
-                                Text(if(qty<0)"Check balance" else if(qty==0.0)"Out of stock" else part.getString("qty")+" available")
-                                TextButton(onClick={selected=part;message=""},enabled=qty>0&&!busy&&jobs.isNotEmpty()&&pending==null){Text("Consume")}
+                            val cityQty=part.getDouble("qty")
+                            val held=part.getDouble("bag")
+                            Text("City: "+(if(cityQty<0)"Check balance" else part.getString("qty"))+"    •    My bag: "+part.getString("bag"))
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                                val ready=!busy&&pending==null
+                                if(tab!="My bag") TextButton(onClick={action="Add";selected=part;message=""},enabled=cityQty>0&&ready){Text("Add to bag")}
+                                if(held>0 && tab!="City stock"){
+                                    TextButton(onClick={action="Consume";selected=part;message=""},enabled=ready&&jobs.isNotEmpty()){Text("Consume")}
+                                    TextButton(onClick={action="Return";selected=part;message=""},enabled=ready){Text("Return")}
+                                }
                             }
                         }
                     }
@@ -140,35 +149,44 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
         selected?.let { part ->
             var ticket by remember { mutableStateOf("") }
             var qty by remember { mutableStateOf("1") }
-            var code by remember { mutableStateOf("") }
+            val consume=action=="Consume"
+            val adding=action=="Add"
+            val maximum=part.getString(if(adding)"qty" else "bag").toBigDecimal()
             var warranty by remember { mutableStateOf("") }
             var note by remember { mutableStateOf("") }
             val amount=qty.toBigDecimalOrNull()
-            val valid=amount!=null && amount.signum()>0 && amount.scale() in 0..(if(part.optBoolean("fractional"))3 else 0) && amount<=part.getString("qty").toBigDecimal()
-            val paired=inventory.optBoolean("paired")
+            val valid=amount!=null && amount.signum()>0 && amount.scale() in 0..(if(part.optBoolean("fractional"))3 else 0) && amount<=maximum
+
             AlertDialog(onDismissRequest={if(!busy)selected=null},
-                title={Text("Consume "+part.getString("name"))},
+                title={Text(action+" · "+part.getString("name"))},
                 text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text("Available: "+part.getString("qty")+" · Select assigned ticket")
-                    jobs.forEach{job->
+                    Text(if(adding)"Confirm only parts you are physically carrying." else if(consume)"Select the ticket for this repair." else "Return unused parts to city stock.")
+                    Text("City: "+part.getString("qty")+" · My bag: "+part.getString("bag"))
+                    if(consume)jobs.forEach{job->
                         val id=job.getString("ticket")
                         FilterChip(ticket==id,{ticket=id},{Text(id+" · "+job.optString("vehicle")+" · "+job.optString("center"))})
                     }
-                    OutlinedTextField(qty,{v->if(v.length<=10 && v.all{it.isDigit()||it=='.'})qty=v},label={Text("Quantity used")},singleLine=true,isError=!valid)
+                    OutlinedTextField(qty,{v->if(v.length<=10 && v.all{it.isDigit()||it=='.'})qty=v},label={Text("Quantity")},singleLine=true,isError=!valid)
+                    if(consume){
                     Text("Under warranty?")
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         listOf("Yes","No").forEach{v->FilterChip(warranty==v,{warranty=v},{Text(v)})}
                     }
+                    }
                     OutlinedTextField(note,{note=it.take(160)},label={Text("Remarks (optional)")})
-                    if(!paired)OutlinedTextField(code,{code=it.trim().uppercase()},label={Text("First use · stock code")},singleLine=true,visualTransformation=PasswordVisualTransformation())
                     if(message.isNotBlank())Text(message)
-                    if(valid)Text("Balance after use: "+part.getString("qty").toBigDecimal().subtract(amount!!).toPlainString())
+                    if(valid&&amount!=null){
+                        val city=part.getString("qty").toBigDecimal()
+                        val carried=part.getString("bag").toBigDecimal()
+                        val nextCity=if(adding)city-amount else if(consume)city else city+amount
+                        Text("After: city "+nextCity.toPlainString()+" · bag "+(if(adding)carried+amount else carried-amount).toPlainString())
+                    }
                 }},
-                confirmButton={Button(enabled=!busy&&pending==null&&valid&&ticket.isNotBlank()&&warranty.isNotBlank()&&(paired||code.isNotBlank()),onClick={
+                confirmButton={Button(enabled=!busy&&pending==null&&valid&&(!consume||(ticket.isNotBlank()&&warranty.isNotBlank())),onClick={
                     request(JSONObject().put("request",UUID.randomUUID().toString()).put("ticket",ticket)
                         .put("sku",part.getString("sku")).put("qty",qty).put("version",part.getLong("version"))
-                        .put("warranty",warranty).put("note",note).put("code",code))
-                }){Text("Confirm use")}},
+                        .put("warranty",warranty).put("note",note).put("action",action))
+                }){Text("Confirm")}},
                 dismissButton={TextButton(enabled=!busy,onClick={selected=null}){Text("Cancel")}})
         }
     }
