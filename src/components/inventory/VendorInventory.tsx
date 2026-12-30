@@ -1,3 +1,4 @@
+import TicketStock from './TicketStock';
 import {sheetFeed} from './sheetFeed';
 import React,{useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase';
@@ -85,6 +86,7 @@ function Vendor(){
  <input className={field} placeholder="Part name or code" value={q} onChange={e=>search(e.target.value)}/>
  <select className={field} value={mode} onChange={e=>filter(e.target.value)}>{['Reorder','Verify','All stock','Out of stock','In transit','Planned'].map(m=><option key={m}>{m}</option>)}</select>
  <button className={action} disabled={!!archive||stale||!ready.length||mode!=='Reorder'} onClick={()=>{if(Date.now()-Date.parse(feed.time)<=900000)download(ready);else reload(refresh+1)}}>Export refill CSV</button></div>
+ {!archive&&!stale&&<TicketStock rows={rows} city={city}/>}
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Vendor refill',sum(matched)],['Ready for review',sum(ready)],['Held for checks',sum(held)],['Refill lines to review',ready.length]].map(([label,value])=><div key={label} className="rounded-xl bg-white p-4 border border-slate-200"><div className="text-sm text-slate-500">{label}</div><strong className="text-2xl">{value}</strong></div>)}</div>
  <p className="text-sm">{shown.length} rows · Refill uses the vendor’s immediate recommendation. Planned orders are separate. A dash indicates missing data.</p>
  <div className="overflow-auto max-h-[58vh] rounded-xl border bg-white"><table className="w-full text-sm text-left whitespace-nowrap">
