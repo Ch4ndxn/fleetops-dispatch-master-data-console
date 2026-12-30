@@ -1,4 +1,4 @@
--- Lets the web app show every active technician's latest phone reading without a shift code.
+-- Lets the web app show every technician's last known GPS fix (past 24 hours) without a shift code.
 -- REVIEW BEFORE RUNNING. Read-only: it adds one function and changes no tables or policies.
 -- Anyone with the public anon key (i.e. anyone who opens the web app) can call it.
 -- Rollback: drop function public.fleet_open_latest();
@@ -9,8 +9,8 @@ language sql security definer set search_path = '' stable
 as $$
   select distinct on (t.employee_id) t.employee_id,t.battery,t.charging,t.lat,t.lng,t.accuracy,t.fix_at,t.seen_at
   from fleet_shift.latest t
-  where not t.ended and t.seen_at > now() - interval '5 minutes'
-  order by t.employee_id, t.seen_at desc;
+  where t.lat is not null and t.lng is not null and t.fix_at > now() - interval '24 hours'
+  order by t.employee_id, t.fix_at desc;
 $$;
 revoke all on function public.fleet_open_latest() from public;
 grant execute on function public.fleet_open_latest() to anon, authenticated;
