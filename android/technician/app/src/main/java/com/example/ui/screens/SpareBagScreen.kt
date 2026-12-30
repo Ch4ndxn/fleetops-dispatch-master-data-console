@@ -57,29 +57,30 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
             scope.launch {
                 try{
                     val sending=body.has("request")
+                    val device=app.container.sessionStore.stockKey(employee)
                     if(sending){
                         val saved=body.toString()
                         check(prefs.edit().putString(employee,saved).commit())
                         pending=saved
                     }
-                    val result=stockCall(body.put("employee",employee))
+                    val result=stockCall(body.put("employee",employee).put("device",device))
                     if(sending){
                         prefs.edit().remove(employee).commit()
                         pending=null
                     }
                     if(result.has("error")){
                         message=result.getString("error")
-                        if(!sending)inventory=JSONObject()
+                        if(!sending && !body.has("action"))inventory=JSONObject()
                     }else if(sending){
                         selected=null
                         message=result.getString("message")
                         inventory=JSONObject()
-                        val updated=stockCall(JSONObject().put("employee",employee))
+                        val updated=stockCall(JSONObject().put("employee",employee).put("device",device))
                         inventory=updated
                         if(body.optString("action")=="Add"){tab="My bag";filter=""}
                     }else{
                         inventory=result
-                        if(!quiet)message="Stock refreshed"
+                        if(!quiet)message=if(result.optBoolean("approved")) "Stock refreshed" else "Browse city inventory"
                     }
                 }catch(e:CancellationException){throw e}
                 catch(e:Exception){
@@ -104,6 +105,11 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
                 TextButton(onClick={request()},enabled=!busy){Text("Refresh")}
             }
             Text(employee+" · "+parts.count{it.optDouble("bag")>0}+" different parts carried",style=MaterialTheme.typography.labelMedium)
+            if(parts.isNotEmpty()&&!inventory.optBoolean("approved")){
+                val ref=inventory.optString("reference","")
+                if(ref.isBlank())OutlinedButton(enabled=!busy,onClick={request(JSONObject().put("action","enrol"))}){Text("Request approval for this phone")}
+                else Text("Pending dispatch approval · "+ref+" · Refresh after approval",style=MaterialTheme.typography.bodySmall)
+            }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
             pending?.let { raw ->
@@ -129,7 +135,7 @@ fun SpareBagScreen(employee:String,onOpenRequisitions:()->Unit,onOpenTransfers:(
                             val held=part.getDouble("bag")
                             Text("City: "+(if(cityQty<0)"Check balance" else part.getString("qty"))+"    •    My bag: "+part.getString("bag"))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                                val ready=!busy&&pending==null
+                                val ready=!busy&&pending==null&&inventory.optBoolean("approved")
                                 if(tab!="My bag") TextButton(onClick={action="Add";selected=part;message=""},enabled=cityQty>0&&ready){Text("Add to bag")}
                                 if(held>0 && tab!="City stock"){
                                     TextButton(onClick={action="Consume";selected=part;message=""},enabled=ready&&jobs.isNotEmpty()){Text("Consume")}
