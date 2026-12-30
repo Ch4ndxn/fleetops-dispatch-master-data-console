@@ -309,9 +309,7 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
 
                         composable(FleetOpsRoutes.SPARE_BAG) {
                             SpareBagScreen(
-                                items = spareItems,
-                                tickets = tickets,
-                                onConsumeSpare = vm::consumeSpare,
+                                employee = activeSession.employeeId,
                                 onOpenRequisitions = { navController.navigate(FleetOpsRoutes.REQUISITIONS) },
                                 onOpenTransfers = { navController.navigate(FleetOpsRoutes.STOCK_TRANSFERS) },
                             )

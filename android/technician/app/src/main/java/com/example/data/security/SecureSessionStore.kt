@@ -120,6 +120,14 @@ class SecureSessionStore(context: Context) {
         editor.apply()
     }
 
+    fun stockKey(employee:String):String {
+        val saved = decrypt(prefs.getString("stock_device_"+employee, null))
+        if (!saved.isNullOrBlank()) return saved
+        val token = java.util.UUID.randomUUID().toString()
+        check(prefs.edit().putString("stock_device_"+employee, encrypt(token)).commit())
+        return token
+    }
+
     fun saveSharing(value: String?) {
         if (value == null) prefs.edit().remove("private_shift").apply()
         else prefs.edit().putString("private_shift", encrypt(value)).apply()
