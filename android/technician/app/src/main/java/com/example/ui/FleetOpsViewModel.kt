@@ -228,7 +228,6 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startShift(context: Context) {
         val sess = _session.value ?: return
-        if (!sess.isOfflineSandbox && !sessionStore.historyEnabled(sess.employeeId)) return
         val techId = sess.employeeId.ifBlank { sess.userId }
         sessionStore.setShiftActive(true, System.currentTimeMillis())
         com.example.service.LiveShift.authorize(context)
@@ -242,7 +241,6 @@ class FleetOpsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun endShift(context: Context) {
-        com.example.service.LiveShift.stop()
         GpsTrackingService.stop(context)
         sessionStore.setShiftActive(false)
         _isShiftActive.value = false

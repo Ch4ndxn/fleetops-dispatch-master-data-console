@@ -24,6 +24,15 @@ object LiveShift {
     private val state=MutableStateFlow(Display())
     val display=state.asStateFlow()
     private var active:Keys?=null
+    private val consentSince=MutableStateFlow(0L)
+    val historySince=consentSince.asStateFlow()
+    @Synchronized fun setHistory(viewer:String,enable:Boolean){
+        val current=active ?: return
+        if(current.viewer!=viewer)return
+        sessionStore?.rememberHistory(current.employee,enable)
+        consentSince.value=if(enable) System.currentTimeMillis() else 0L
+        onFix()
+    }
     private var worker:Job?=null
     private val http=OkHttpClient.Builder().followRedirects(false).callTimeout(12,TimeUnit.SECONDS).build()
     private fun secret()=UUID.randomUUID().toString().replace("-","")
@@ -35,7 +44,7 @@ object LiveShift {
         val store=(context.applicationContext as FleetOpsApp).container.sessionStore
         val user=store.loadSession() ?: return
         val start=store.getShiftStartedAtMs() ?: return
-        if (!store.isShiftActive() || user.isOfflineSandbox || !store.historyEnabled(user.employeeId) || !SupabaseClientProvider.isConfigured || active!=null) return
+        if (!store.isShiftActive() || user.isOfflineSandbox || !SupabaseClientProvider.isConfigured || active!=null) return
         sessionStore=store
         store.saveSharing(JSONObject().put("employee",user.employeeId).put("start",start)
             .put("monitorV2",true).put("viewer",secret()).put("writer",secret()).toString())
@@ -47,7 +56,7 @@ object LiveShift {
         val store=app.container.sessionStore
         val user=store.loadSession() ?: return
         val start=store.getShiftStartedAtMs() ?: return
-        if(!store.isShiftActive() || user.isOfflineSandbox || !store.historyEnabled(user.employeeId) || !SupabaseClientProvider.isConfigured ||
+        if(!store.isShiftActive() || user.isOfflineSandbox || !SupabaseClientProvider.isConfigured ||
             !GpsTrackingService.state.value.isRunning) return
         val saved=store.loadSharing() ?: return
         val keys=runCatching {
@@ -59,6 +68,7 @@ object LiveShift {
         val wake=Channel<Unit>(Channel.CONFLATED)
         updates=wake
         active=keys
+        consentSince.value=if(store.historyEnabled(keys.employee)) keys.start else 0L
         state.value=Display(keys.viewer,"Connecting…")
         worker=scope.launch {
             val collector=DeviceTelemetryCollector(app)
@@ -66,6 +76,7 @@ object LiveShift {
                 while(isActive && store.isShiftActive() && store.getShiftStartedAtMs()==keys.start &&
                     store.loadSession()?.employeeId==keys.employee && GpsTrackingService.state.value.isRunning) {
                     val message=runCatching {
+                        val since=consentSince.value
                         val phone=collector.capture()
                         val fix=GpsTrackingService.state.value
                         val body=JSONObject().put("p_charging",phone.isCharging)
@@ -77,8 +88,14 @@ object LiveShift {
                             .put("p_fix_ms",fix.fixTimeMs).put("p_accuracy",fix.lastAccuracyMeters)
                         ensureActive()
                         check(store.isShiftActive() && store.getShiftStartedAtMs()==keys.start)
-                        check(store.historyEnabled(keys.employee) && store.loadSession()?.employeeId==keys.employee)
-                        send(keys,body,true)
+                        val history=since>0L && since==consentSince.value && phone.capturedAtMs>=since
+                        if(history && fresh && fix.fixTimeMs<since){
+                            body.remove("p_lat")
+                            body.remove("p_lng")
+                            body.remove("p_accuracy")
+                            body.remove("p_fix_ms")
+                        }
+                        send(keys,body,history)
                         if(fresh) "Sharing phone battery and GPS" else "Sharing battery · waiting for GPS"
                     }.getOrElse { "Update failed · retrying automatically" }
                     synchronized(this@LiveShift) { if(active===keys) state.value=Display(keys.viewer,message) }
@@ -91,6 +108,7 @@ object LiveShift {
     }
 
     @Synchronized fun stop() {
+        consentSince.value=0L
         sessionStore?.saveSharing(null)
         sessionStore=null
         updates=null

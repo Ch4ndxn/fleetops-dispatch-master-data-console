@@ -30,6 +30,6 @@
     <string name="action_end_shift">End Shift</string>
 
     <string name="disclosure_location_title">Shift Location &amp; Telemetry Notice</string>
-    <string name="disclosure_location_body">Allow FleetOps to sync your employee ID, GPS route, battery and charging status in the background during this and future active shifts on this phone. Authorized staff can see the last 7 days. Public statistics show group totals. End Shift stops sharing. You can withdraw consent during a shift.</string>
+    <string name="disclosure_location_body">Starting a shift shares your employee ID, GPS, phone battery and charging status automatically, even in the background. Anyone with the FleetOps dashboard link can see the latest reading. Stop sharing or end your shift anytime. Optional 7-day history remembers your choice for future shifts on this device.</string>
     <string name="login_offline_mode">Open offline field mode</string>
 </resources>
