@@ -107,11 +107,14 @@ export function useShifts(base:Map<string,LatestLocation>) {
     if(previous && Date.parse(previous.updated_at)>=Date.parse(row.fix_at))return;
     locations.set(key,{employee_id:key,tech_name:key,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
   };
+  const fromFeed=new Set<string>();
   const centersForSplit = getCenters();
   for(const row of openRows){
     if(!row?.employee_id) continue;
     const key=normEid(row.employee_id);
     const old=readings.get(key);
+    fromFeed.add(key);
+    locations.delete(key);
     const computedActive = row.active_seconds ?? trackActiveSeconds(key, row.seen_at);
 
     if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at)) continue;
@@ -123,6 +126,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     if(!codes.includes(code)) continue;
     privateSelectedCount++;
     const key=normEid(row.employee_id);
+    if(fromFeed.has(key))continue;
     const old=readings.get(key);
     if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at)){
       if(row.active_seconds!=null && old.active_seconds==null){
@@ -135,6 +139,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
   }
   if(allowed)for(const row of saved){
     const key=normEid(row.employee_id);
+    if(fromFeed.has(key))continue;
     const live=readings.get(key);
     if(!live||Date.parse(row.seen_at)>Date.parse(live.seen_at)){
       readings.set(key,{...row,saved:true,active_seconds:live?.active_seconds});

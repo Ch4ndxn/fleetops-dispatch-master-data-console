@@ -133,13 +133,16 @@ export const LiveTrackingPage: React.FC = () => {
 
   // Live GPS state
   const [webLocations, setLiveLocations] = useState<Map<string, LiveLocation>>(new Map());
+  const [android,setAndroid]=useState<Map<string,LiveLocation>>(new Map());
   const {saved,access}=useHistoryAccess();
   const liveLocations=new Map<string,LiveLocation>();
   webLocations.forEach((loc,id)=>liveLocations.set(id.trim().toUpperCase(),loc));
+  android.forEach((loc,id)=>liveLocations.set(id,loc));
   const batteries=new Map(saved.map(r=>[r.employee_id.trim().toUpperCase(),r] as const));
   for(const [id,row] of batteries){
     if(row.lat==null||row.lng==null||!row.fix_at)continue;
     const current=liveLocations.get(id);
+    if(android.has(id))continue;
     if(current && Date.parse(current.updated_at)>=Date.parse(row.fix_at))continue;
     const tech=technicians.find(t=>t.employeeId?.trim().toUpperCase()===id);
     liveLocations.set(id,{employee_id:id,tech_name:tech?.name||id,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
@@ -248,19 +251,18 @@ export const LiveTrackingPage: React.FC = () => {
           if (error.code === 'PGRST202' || error.code === '42883' || error.code === '42501') return;
         } else if (Array.isArray(data)) {
           const rows = data as OpenLatestRow[];
-          setLiveLocations(prev => {
-            const m = new Map(prev);
+          setAndroid(prev => {
+            const m = new Map<string,LiveLocation>();
             for (const row of rows) {
               const key = row.employee_id?.trim().toUpperCase();
               if (!key) continue;
-              const existing = m.get(key);
+              const existing = prev.get(key);
               const techName = getTechnicians().find(t => t.employeeId?.trim().toUpperCase() === key)?.name;
               const hasFix = row.lat != null && row.lng != null && Boolean(row.fix_at);
-              const isNewerFix = hasFix && (!existing || new Date(row.fix_at!).getTime() >= new Date(existing.updated_at).getTime());
               const activeSeconds = trackActiveSeconds(key, row.seen_at);
 
 
-              if (isNewerFix) {
+              if (hasFix) {
                 m.set(key, {
                   employee_id: key,
                   tech_name: techName || existing?.tech_name || key,
