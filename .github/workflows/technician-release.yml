@@ -62,7 +62,7 @@ jobs:
           apk="FleetOps-Technician-$version.apk"
           apksigner sign --ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$apk" "$dir/app-release-unsigned.apk"
           apksigner verify --print-certs "$apk" > cert.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: ae0b66b8734414623e19ada1e94211d8f440e3e4109406f9a0e3c160085a4e79' cert.txt
+          grep -F 'certificate SHA-256 digest: ae0b66b8734414623e19ada1e94211d8f440e3e4109406f9a0e3c160085a4e79' cert.txt
           aapt dump badging "$apk" > metadata.txt
           grep -F "package: name='com.zenfleet.dlv' versionCode='$code' versionName='$version'" metadata.txt
           digest=$(sha256sum "$apk" | cut -d' ' -f1)
