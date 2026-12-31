@@ -1,0 +1,38 @@
+name: OTA console verification
+on:
+  push:
+    branches: [feature/technician-ota-110]
+    paths: ['src/**', '.github/workflows/ota-console.yml','supabase/fleet_ota_110.sql','scripts/ota-smoke.sql']
+permissions:
+  contents: read
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - name: Check the OTA page types
+        run: npx tsc --noEmit --skipLibCheck --jsx react-jsx --target es2022 --module esnext --moduleResolution bundler --types vite/client src/components/UpdatesPage.tsx
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f scripts/ota-smoke.sql
+        env:
+          PGPASSWORD: test

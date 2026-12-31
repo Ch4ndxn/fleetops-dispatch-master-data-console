@@ -97,6 +97,7 @@ const TechnicianManagement = lazyPage(() => import('./components/technicians/Tec
 const CenterManagement = lazyPage(() => import('./components/centers/CenterManagement').then(m => ({ default: m.CenterManagement })));
 const ImportDataPage = lazyPage(() => import('./components/importer/ImportDataPage').then(m => ({ default: m.ImportDataPage })));
 const ImportHistoryPage = lazyPage(() => import('./components/history/ImportHistoryPage').then(m => ({ default: m.ImportHistoryPage })));
+const UpdatesPage = lazyPage(() => import('./components/UpdatesPage'));
 const SettingsPage = lazyPage(() => import('./components/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const ConnectionStatusPage = lazyPage(() => import('./components/connections/ConnectionStatusPage').then(m => ({ default: m.ConnectionStatusPage })));
 const HexZoneMapPage = lazyPage(() => import('./components/map/HexZoneMapPage').then(m => ({ default: m.HexZoneMapPage })));
@@ -129,6 +130,7 @@ type NavTab =
   | 'CENTER MANAGEMENT'
   | 'IMPORT DATA'
   | 'HISTORY'
+  | 'OTA'
   | 'SETTINGS'
   | 'CONNECTIONS'
   | 'HEX ZONE MAP'
@@ -205,6 +207,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'IMPORT DATA',  label: 'Import Data',  icon: UploadCloud },
       { id: 'HISTORY',      label: 'History',      icon: History },
       { id: 'CONNECTIONS',  label: 'Connections',  icon: Activity },
+      { id: 'OTA', label: 'App Updates', icon: Package },
       { id: 'SETTINGS',     label: 'Settings',     icon: Settings },
     ],
   },
@@ -448,6 +451,7 @@ export default function App() {
             <ImportHistoryPage />
           )}
 
+          {activeTab === 'OTA' && <UpdatesPage />}
           {activeTab === 'SETTINGS' && (
             <SettingsPage />
           )}
