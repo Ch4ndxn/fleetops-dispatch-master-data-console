@@ -1,0 +1,6 @@
+{
+  "name": "FleetOps Technician",
+  "description": "PAN India EV fleet maintenance, native background GPS telemetry, automatic centre attendance, digital job cards, and virtual spare bag management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
