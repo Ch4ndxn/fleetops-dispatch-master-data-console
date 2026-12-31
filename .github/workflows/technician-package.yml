@@ -1,7 +1,7 @@
 name: FleetOps Android release candidate
 on:
   push:
-    branches: [feature/technician-ota-110]
+    branches: [feature/technician-ota-110, feature/technician-activity]
     paths: ['android/technician/**', '.github/workflows/technician-package.yml']
   workflow_dispatch:
 permissions:

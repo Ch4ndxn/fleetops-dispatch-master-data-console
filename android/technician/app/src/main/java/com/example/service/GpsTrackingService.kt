@@ -23,6 +23,9 @@ import com.example.FleetOpsApp
 import com.example.MainActivity
 import com.example.R
 import com.example.core.DeviceTelemetryCollector
+import com.example.core.ActivityClock
+import com.example.core.GeoMath
+import com.example.core.ShiftActivity
 import com.example.core.GeofenceAttendanceEngine
 import com.example.core.GeofenceEvent
 import com.example.data.local.GpsPingEntity
@@ -47,6 +50,7 @@ import java.util.UUID
 
 data class TrackingServiceState(
     val isRunning: Boolean = false,
+    val activity: ShiftActivity = ShiftActivity(),
     val trackingMode: String = "IDLE", // MOVING, APPROACHING, STATIONARY, HEARTBEAT, IDLE
     val currentIntervalSec: Int = 5,
     val lastHeartbeatMs: Long = 0L,
@@ -231,6 +235,27 @@ class GpsTrackingService : Service() {
         }
     }
 
+    private var activityStart = 0L
+    private var clock = ActivityClock()
+
+    @Synchronized private fun trackActivity(start:Long, location:Location, site:String?, hasSites:Boolean) {
+        val store=(application as FleetOpsApp).container.sessionStore
+        if(!store.isShiftActive() || start!=store.getShiftStartedAtMs() || !_state.value.isRunning) return
+        val prefs=getSharedPreferences("shift_activity", MODE_PRIVATE)
+        if(activityStart!=start){
+            activityStart=start
+            clock=ActivityClock(if(prefs.getLong("start",0L)==start) ShiftActivity(
+                travel=prefs.getLong("travel",0L),idle=prefs.getLong("idle",0L),inside=prefs.getLong("inside",0L)
+            ) else ShiftActivity())
+        }
+        val result=clock.sample(location.time,location.latitude,location.longitude,
+            if(location.hasAccuracy() && System.currentTimeMillis()-location.time in -5000L..60000L) location.accuracy.toDouble() else Double.NaN,
+            if(location.hasSpeed()) location.speed.toDouble() else null,site,hasSites)
+        prefs.edit().putLong("start",start).putLong("travel",result.travel)
+            .putLong("idle",result.idle).putLong("inside",result.inside).apply()
+        _state.value=_state.value.copy(activity=result)
+    }
+
     private fun handleLocationUpdate(location: Location) {
         serviceScope.launch {
             val app = application as FleetOpsApp
@@ -247,6 +272,12 @@ class GpsTrackingService : Service() {
             val deviceId = app.container.sessionStore.getOrCreateDeviceId()
             val telemetry = telemetryCollector.capture()
             val cfg = app.container.database.remoteConfigDao().getConfig()
+
+            val sites=app.container.database.centreDao().getAllCentres()
+                .filter { it.latitude!=0.0 && it.longitude!=0.0 }
+            val nearby=sites.map { it.name to GeoMath.distanceMeters(location.latitude,location.longitude,it.latitude,it.longitude) }
+                .minByOrNull { it.second }?.takeIf { it.second<=200.0 }?.first
+            trackActivity(shiftStart,location,nearby,sites.isNotEmpty())
 
             val event = geofenceEngine.evaluate(
                 technicianId = techId,

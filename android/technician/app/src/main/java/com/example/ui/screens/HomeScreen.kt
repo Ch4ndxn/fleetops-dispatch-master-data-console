@@ -354,6 +354,28 @@ fun HomeScreen(
         }
 
         if (isShiftActive) {
+            item {
+                val a = trackingState.activity
+                val current = a.kind?.takeIf { trackingState.isRunning && telemetry.gpsEnabled && nowMs-a.at in -30000L..60000L }
+                Surface(modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(16.dp),color=Color.White) {
+                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Text("Shift activity",style=MaterialTheme.typography.titleMedium,color=Navy950)
+                        Text(current?.let { it.label + (a.dc?.let { name -> " · "+name } ?: "") }
+                            ?: "Waiting for reliable GPS and DC data",style=MaterialTheme.typography.bodySmall,color=Navy950)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            com.example.core.ActivityKind.values().forEach { k ->
+                                val selected=k==current
+                                Surface(Modifier.weight(1f),shape=RoundedCornerShape(10.dp),color=if(selected) Navy950 else Color(0xFFF1F5F9)) {
+                                    Column(Modifier.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Text(k.label,style=MaterialTheme.typography.labelMedium,color=if(selected) Color.White else Navy950)
+                                        Text(a.time(k),style=MaterialTheme.typography.labelLarge,color=if(selected) Color.White else Navy950)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             item { ShiftSharing(session, telemetry, trackingState) }
         }
 
