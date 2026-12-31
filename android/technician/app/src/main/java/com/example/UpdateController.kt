@@ -66,16 +66,36 @@ internal class UpdateController(private val context: Context) {
             it.body?.string().orEmpty()
         }
     }
+    // Empty policy intentionally pauses OTA. Only a missing table uses GitHub.
+    private var reporting=false
+    private fun readPolicy():JSONObject? {
+        reporting=false
+        if (Backend.isConfigured) {
+            val request=Request.Builder().url(Backend.supabaseUrl+"/rest/v1/fleet_ota_policy?select=*&limit=1")
+                .header("apikey",Backend.supabaseAnonKey).build()
+            client.newCall(request).execute().use { response ->
+                if(response.isSuccessful) { reporting=true; return JSONArray(response.body!!.string()).optJSONObject(0) }
+                check(response.code==404)
+            }
+        }
+        val url=ROOT.removeSuffix("download/")+"latest/download/fleet-ota.json"
+        return client.newBuilder().followSslRedirects(false).build()
+            .newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if(response.code==404) return null
+                check(response.isSuccessful)
+                JSONObject(response.body!!.string())
+            }
+    }
     suspend fun checkNow(employee:String?) {
         try {
-            val raw=withContext(Dispatchers.IO) { JSONArray(api("fleet_ota_policy?select=*&limit=1")).optJSONObject(0) }
+            val raw=withContext(Dispatchers.IO) { readPolicy() }
             val next=raw?.let { Release(it) }
             prefs.edit().putString("policy",raw?.toString()).putLong("at",System.currentTimeMillis()).apply()
             release=next
             status=if(next!=null && next.code>BuildConfig.VERSION_CODE) "Update available" else "Up to date"
         } catch(e:CancellationException){ throw e }
         catch(e:Exception){ release=cached(); status="Could not check for updates. Retry when online." }
-        if(!employee.isNullOrBlank()) withContext(Dispatchers.IO) {
+        if(reporting && !employee.isNullOrBlank()) withContext(Dispatchers.IO) {
             val id=prefs.getString("id",null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("id",it).apply() }
             runCatching { api("rpc/fleet_ota_report",JSONObject().put("installation",id)
                 .put("employee",employee).put("build_code",BuildConfig.VERSION_CODE)

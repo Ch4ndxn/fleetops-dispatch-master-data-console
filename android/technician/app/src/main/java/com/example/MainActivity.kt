@@ -140,6 +140,7 @@ private fun FleetOpsRootApp(vm: FleetOpsViewModel = viewModel()) {
     val updates = remember { UpdateController(context.applicationContext) }
     UpdateGate(updates, session?.takeUnless { it.isOfflineSandbox }?.employeeId,
         isShiftActive, pendingOfflineCount.toInt(), vm::syncNow, { vm.endShift(context) })
+    if (updates.release?.required == true) return
     CompositionLocalProvider(LocalAppLabels provides labels) {
         val activeSession = session
         if (activeSession == null) {
