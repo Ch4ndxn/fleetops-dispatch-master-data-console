@@ -2,7 +2,7 @@ name: OTA console verification
 on:
   push:
     branches: [feature/technician-ota-110]
-    paths: ['src/**', '.github/workflows/ota-console.yml','supabase/fleet_ota_110.sql','scripts/ota-smoke.sql']
+    paths: ['src/**', '.github/workflows/ota-console.yml','supabase/fleet_ota_110.sql','scripts/ota-smoke.sql','scripts/phone-approval-smoke.sql','supabase/phone_approval.sql']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run build
       - name: Check the OTA page types
-        run: npx tsc --ignoreConfig --noEmit --skipLibCheck --jsx react-jsx --target es2022 --module esnext --moduleResolution bundler --types vite/client src/components/UpdatesPage.tsx
+        run: npx tsc --ignoreConfig --noEmit --skipLibCheck --jsx react-jsx --target es2022 --module esnext --moduleResolution bundler --types vite/client src/components/UpdatesPage.tsx src/components/inventory/PhoneApproval.tsx
   database:
     runs-on: ubuntu-latest
     services:
@@ -33,6 +33,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f scripts/ota-smoke.sql
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f scripts/ota-smoke.sql -f scripts/phone-approval-smoke.sql
         env:
           PGPASSWORD: test

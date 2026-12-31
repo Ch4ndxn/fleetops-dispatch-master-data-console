@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {supabase} from '../../lib/supabase';
+import PhoneApproval from './PhoneApproval';
 import TicketStock from './TicketStock';
 
 export type Stock={city:string;code:string;name:string;hand:number;carried:number;incoming:number;used:number;target:number|null;issue:string;version:number;fractional:boolean};
@@ -133,6 +134,7 @@ export default function DatabaseStock(){
     <div><h2 className="font-bold text-xl">Spare inventory</h2><p className="text-sm text-slate-600">Shared with the technician Spare Bag</p></div>
     {db.access}
   </header>
+  <PhoneApproval />
   {db.staff&&<StaffPanel time={db.time}/>}
   {db.time&&<Console key={String(db.staff)} db={db}/>}
  </section>;
