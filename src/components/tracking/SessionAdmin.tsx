@@ -1,3 +1,5 @@
+import OperationsView from './OperationsView';
+import SessionReports from './SessionReports';
 import React,{useEffect,useRef,useState} from 'react';
 import {LockKeyhole,RefreshCw,ShieldCheck,Smartphone} from 'lucide-react';
 import {supabase} from '../../lib/supabase';
@@ -83,6 +85,9 @@ export default function SessionAdmin(){
     <ShieldCheck className="text-blue-700"/><h1 className="text-xl font-semibold grow">Session Admin</h1>
     {rows&&<><button className={button} disabled={waiting} onClick={()=>void request()}><RefreshCw className="inline w-4 h-4"/> Refresh</button><button className={button} onClick={lock}>Lock</button></>}
    </header>
+   <a className="inline-block text-blue-700 text-sm underline" href="#session-controls" onClick={e=>{e.preventDefault();document.getElementById("session-controls")?.scrollIntoView({block:"start"})}}>{unlocked?"Jump to session controls":"Jump to admin unlock"}</a>
+   <OperationsView admin={unlocked}/>
+   <div id="session-controls" className="scroll-mt-24"/>
    {message&&<p role="status" className="bg-blue-50 rounded-lg p-3 text-sm">{message}</p>}
    {!rows?<form className="mx-auto max-w-md rounded-2xl border bg-white p-6 space-y-4" onSubmit={e=>{
      e.preventDefault();const field=e.currentTarget.elements.namedItem('code') as HTMLInputElement;
@@ -93,6 +98,7 @@ export default function SessionAdmin(){
     <label className="block text-sm font-medium">Private admin code<input autoComplete="off" name="code" required type="password" className="block mt-2 rounded-lg border p-3 w-full" disabled={waiting}/></label>
     <button className="w-full rounded-lg bg-blue-700 text-white p-3" disabled={waiting}>{waiting?'Checking…':'Unlock sessions'}</button>
    </form>:<>
+    <SessionReports secret={secret} updated={updated} lock={lock}/>
     <div className="rounded-xl bg-slate-900 p-4 text-white space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>{active.size} active technician{active.size===1?'':'s'}</strong>
