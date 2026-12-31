@@ -1,0 +1,75 @@
+name: Publish signed FleetOps Technician
+on:
+  push:
+    tags: ['technician-v*']
+permissions:
+  contents: read
+concurrency:
+  group: technician-production
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: technician-production
+    permissions:
+      contents: write
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Configure the public client
+        working-directory: android/technician
+        env:
+          CLIENT_URL: ${{ vars.FLEET_SUPABASE_URL }}
+          CLIENT_KEY: ${{ vars.FLEET_PUBLISHABLE_KEY }}
+        run: |
+          [[ "$CLIENT_URL" =~ ^https://[a-z0-9]+\.supabase\.co$ ]]
+          [[ "$CLIENT_KEY" == sb_publishable_* ]]
+          mkdir -p app/src/main/assets
+          jq -n '{url:env.CLIENT_URL,publishable:env.CLIENT_KEY}' > app/src/main/assets/fleet-client.json
+      - name: Build release
+        working-directory: android/technician
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          sed -i 's/signingConfig = signingConfigs.getByName("release")/signingConfig = null/' app/build.gradle.kts
+          ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache
+      - name: Verify version, sign and package update
+        env:
+          KEY_B64: ${{ secrets.FLEET_SIGNING_STORE_B64 }}
+          STORE_PASS: ${{ secrets.FLEET_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.FLEET_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FLEET_KEY_ALIAS }}
+          MIN_CODE: ${{ vars.FLEET_MINIMUM_CODE || '1' }}
+          NOTES: ${{ vars.FLEET_RELEASE_NOTES || 'FleetOps Technician update' }}
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          store="$RUNNER_TEMP/fleet-signing.jks"
+          trap 'rm -f "$store"' EXIT
+          umask 077
+          printf '%s' "$KEY_B64" | base64 -d > "$store"
+          test -s "$store"
+          dir=android/technician/app/build/outputs/apk/release
+          version=$(jq -er '.elements[0].versionName' "$dir/output-metadata.json")
+          code=$(jq -er '.elements[0].versionCode' "$dir/output-metadata.json")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "technician-v$version" ]]
+          [[ "$MIN_CODE" =~ ^[1-9][0-9]*$ && "$MIN_CODE" -le "$code" && "$code" -ge 11 ]]
+          apk="FleetOps-Technician-$version.apk"
+          apksigner sign --ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$apk" "$dir/app-release-unsigned.apk"
+          apksigner verify --print-certs "$apk" > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: ae0b66b8734414623e19ada1e94211d8f440e3e4109406f9a0e3c160085a4e79' cert.txt
+          aapt dump badging "$apk" > metadata.txt
+          grep -F "package: name='com.zenfleet.dlv' versionCode='$code' versionName='$version'" metadata.txt
+          digest=$(sha256sum "$apk" | cut -d' ' -f1)
+          jq -n --arg version "$version" --argjson code "$code" --argjson minimum_code "$MIN_CODE" --arg sha256 "$digest" --arg notes "$NOTES" '{version:$version, code:$code, minimum_code:$minimum_code, sha256:$sha256, notes:$notes}' > fleet-ota.json
+          printf 'Build code %s\n\n%s\n' "$code" "$NOTES" > notes.md
+      - name: Publish only after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "FleetOps Technician ${GITHUB_REF_NAME#technician-v}" --notes-file notes.md FleetOps-Technician-*.apk fleet-ota.json
