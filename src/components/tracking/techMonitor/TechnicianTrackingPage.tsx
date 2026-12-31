@@ -1,5 +1,5 @@
 import {phoneActivity,phoneStatus} from './phoneActivity';
-import {activeTime, getActivitySplit} from './activeTime';
+import {activeTime, activityNow, getActivitySplit} from './activeTime';
 import {DispatcherRoster,type Row} from './DispatcherRoster';
 import {useShifts,batteryText} from './ShiftPanel';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -193,7 +193,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
                 const sp = getActivitySplit(r.eid);
                 return sp ? (
                   <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
-                    In center · {activeTime(sp.atCenterSeconds)} · Traveling · {activeTime(sp.travelingSeconds)}
+                    {activityNow(sp) ?? 'Waiting for GPS'} · Idle {activeTime(sp.idleSeconds)} · In DC {activeTime(sp.atCenterSeconds)} · Traveling · {activeTime(sp.travelingSeconds)}
                   </div>
                 ) : null;
               })()}
@@ -229,7 +229,7 @@ export const TechnicianTrackingPage: React.FC<{sessionsOnly?:boolean}> = ({sessi
                     <span className="text-xs">{labelFor(r.f)} {checkIn(r.eid) && formatAgo(checkIn(r.eid))}</span>
                     <div className="text-xs">{gpsText(r.eid,r.loc?.updated_at)}</div>
                   </td>
-                  <td className="px-4 py-2 text-xs text-slate-500">{r.centre ?? '—'}</td>
+                  <td className="px-4 py-2 text-xs text-slate-500">{activityNow(getActivitySplit(r.eid)) ?? 'Waiting for GPS'}{r.centre ? ' · '+r.centre : ''}</td>
                   <td className="px-4 py-2 text-right">{r.assigned}</td>
                   <td className="px-4 py-2 text-right">{r.pending}</td>
                 </tr>

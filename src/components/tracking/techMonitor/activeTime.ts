@@ -1,6 +1,7 @@
 import { supabase } from "../../../lib/supabase";
 import { localDate } from '../../../lib/date';
-import { GEOFENCE_RADIUS_M, haversineM } from './monitorUtils';
+import {recordFix,currentSplit,resetActivity} from './activity';
+export {activityNow,summarizeActivity} from './activity';
 
 const SESSION_GAP_MS = 5 * 60_000; // 5-minute gap resets active session timer & pauses split accumulation
 
@@ -9,13 +10,6 @@ interface ActiveSession {
   lastSeenMs: number;
 }
 
-export interface ActivitySplit {
-  lastFixMs: number;
-  lastInCenter: boolean;
-  lastCenterName: string | null;
-  atCenterSeconds: number;
-  travelingSeconds: number;
-}
 
 interface CenterPoint {
   name: string;
@@ -27,9 +21,6 @@ function storageKey(day = localDate()): string {
   return `fleetops_active_sessions_${day}`;
 }
 
-function splitKey(day = localDate()): string {
-  return `fleetops_activity_split_${day}`;
-}
 
 function readJson<T>(key: string): Record<string, T> {
   try {
@@ -94,86 +85,16 @@ export function getTrackedActiveSeconds(employeeId: string, day = localDate()): 
   return Math.max(0, Math.floor((cur.lastSeenMs - cur.firstSeenMs) / 1000));
 }
 
-function findContainingCenter(lat: number, lng: number, centers: CenterPoint[]): string | null {
-  let bestName: string | null = null;
-  let bestDist = Infinity;
-  for (const c of centers) {
-    if (!c.latitude || !c.longitude) continue;
-    const d = haversineM(lat, lng, c.latitude, c.longitude);
-    if (d <= GEOFENCE_RADIUS_M && d < bestDist) {
-      bestDist = d;
-      bestName = c.name;
-    }
-  }
-  return bestName;
+export function trackActivitySplit(employee:string, iso:string|null|undefined,lat:number|null|undefined,lng:number|null|undefined,centers:CenterPoint[],accuracy?:number|null){
+  const eid=employee.trim().toUpperCase();
+  if(!eid||!iso||lat==null||lng==null)return null;
+  const ms=Date.parse(iso);
+  if(!Number.isFinite(ms)||ms>Date.now()+30000||ms<Date.now()-120000)return null;
+  return recordFix(localDate(new Date(ms))+'|'+eid,{recorded_at:iso,lat,lng,accuracy},centers);
 }
 
-/**
- * Tracks cumulative In-Center vs Traveling seconds for a technician on a given day
- * from consecutive GPS fixes (<= 5 min apart so offline gaps are never invented).
- */
-export function trackActivitySplit(
-  employeeId: string,
-  fixAtIso: string | null | undefined,
-  lat: number | null | undefined,
-  lng: number | null | undefined,
-  centers: CenterPoint[],
-): ActivitySplit | null {
-  const eid = employeeId.trim().toUpperCase();
-  if (!eid || !fixAtIso || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return null;
-  }
-  const ms = Date.parse(fixAtIso);
-  if (!Number.isFinite(ms)) return null;
-
-  const day = localDate(new Date(ms));
-  const daily=dailySplit(eid,day); if(daily) return daily;
-  const map = readJson<ActivitySplit>(splitKey(day));
-  const cur = map[eid];
-  const centerName = findContainingCenter(lat, lng, centers);
-  const inCenter = centerName !== null;
-
-  if (!cur) {
-    const init: ActivitySplit = {
-      lastFixMs: ms,
-      lastInCenter: inCenter,
-      lastCenterName: centerName,
-      atCenterSeconds: 0,
-      travelingSeconds: 0,
-    };
-    map[eid] = init;
-    writeJson(splitKey(day), map);
-    return init;
-  }
-
-  if (ms > cur.lastFixMs) {
-    const deltaMs = ms - cur.lastFixMs;
-    let atCenterSeconds = cur.atCenterSeconds;
-    let travelingSeconds = cur.travelingSeconds;
-    if (deltaMs <= SESSION_GAP_MS) {
-      const addSec = Math.floor(deltaMs / 1000);
-      if (cur.lastInCenter) atCenterSeconds += addSec;
-      else travelingSeconds += addSec;
-    }
-    const next: ActivitySplit = {
-      lastFixMs: ms,
-      lastInCenter: inCenter,
-      lastCenterName: centerName,
-      atCenterSeconds,
-      travelingSeconds,
-    };
-    map[eid] = next;
-    writeJson(splitKey(day), map);
-    return next;
-  }
-
-  return cur;
-}
-
-export function getActivitySplit(employeeId: string, day = localDate()): ActivitySplit | null {
-  const eid = employeeId.trim().toUpperCase();
-  if (!eid) return null;
-  return dailySplit(eid,day) ?? readJson<ActivitySplit>(splitKey(day))[eid] ?? null;
+export function getActivitySplit(employee:string,day=localDate()){
+  return currentSplit(day+'|'+employee.trim().toUpperCase());
 }
 
 export function activeTime(seconds?: number | null) {
@@ -192,7 +113,7 @@ let staffSession = '';
 export function hasSharedTotals(){ return totalsDay===localDate() && totals.size>0; }
 supabase?.auth.onAuthStateChange((_,session)=>{
   if (staffSession && staffSession!==session?.user.id) {
-    totals.clear();
+    resetActivity();totals.clear();
     staffSession='';
     window.location.reload();
   }
@@ -207,8 +128,4 @@ export async function refreshActivity(signal:AbortSignal) {
   if(error || !Array.isArray(data)){ totals.clear(); return; }
   totalsDay=localDate();
   totals=new Map((data as DailyTotals[]).map(r=>[r.employee_id,r]));
-}
-function dailySplit(eid:string, day:string):ActivitySplit|null {
-  const r=day===totalsDay && totals.get(eid);
-  return r ? {atCenterSeconds:r.center_s,travelingSeconds:r.travel_s,lastFixMs:0,lastInCenter:false,lastCenterName:null}:null;
 }

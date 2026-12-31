@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {summarizeActivity,activityNow} from '../src/components/tracking/techMonitor/activity';
+const sites=[{name:'DC',latitude:23,longitude:85}];
+const fix=(seconds:number,lat=23.01,accuracy=6,segment=1)=>({recorded_at:new Date(seconds*1000).toISOString(),lat,lng:85,accuracy,segment});
+const check=(...points:ReturnType<typeof fix>[])=>summarizeActivity(points,sites);
+const s=check(fix(1),fix(16,23.01002),fix(31),fix(61,23.011),fix(81,23.001),fix(101,23));
+assert.deepEqual([s.idleSeconds,s.travelingSeconds,s.atCenterSeconds],[30,50,20]);
+assert.equal(activityNow(s,101000),'In DC');
+assert.equal(activityNow(s,222000),null);
+assert.equal(check(fix(1),fix(11)).kind,null);
+assert.equal(check(fix(1),fix(31)).kind,'Idle');
+assert.equal(check(fix(1),fix(31,23.011)).kind,'Traveling');
+assert.equal(check(fix(1),fix(1,23),fix(31)).idleSeconds,30);
+assert.equal(check(fix(1),fix(131)).idleSeconds,0);
+assert.equal(check(fix(1),fix(31,23,90),fix(51)).kind,null);
+assert.equal(check(fix(1),fix(46,23.01,5,2)).idleSeconds,0);
+assert.equal(summarizeActivity([fix(1),fix(40)],[]).kind,null);
+console.log('Activity checks passed');

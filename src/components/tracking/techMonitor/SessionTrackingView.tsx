@@ -16,22 +16,20 @@ import {
 } from 'lucide-react';
 import type { AttendanceRecord, Center, Technician, Ticket } from '../../../types';
 import { localDate } from '../../../lib/date';
-import { activeTime, getActivitySplit, hasSharedTotals } from './activeTime';
+import { activeTime, getActivitySplit, activityNow } from './activeTime';
 import type { Reading } from './ShiftPanel';
 import {
   FRESHNESS_STYLE,
   Freshness,
-  GEOFENCE_RADIUS_M,
   classifyFreshness,
   formatAgo,
   formatDateTime,
-  haversineM,
   normEid,
 } from './monitorUtils';
 
 const DONE_STATUSES = new Set(['Resolved', 'Closed']);
 
-type FilterId = 'all' | Freshness | 'low_battery' | 'at_center' | 'traveling';
+type FilterId = 'all' | Freshness | 'low_battery' | 'at_center' | 'traveling' | 'idle';
 
 interface Props {
   openStatus: 'idle' | 'active' | 'unavailable' | 'error';
@@ -101,17 +99,8 @@ export const SessionTrackingView: React.FC<Props> = ({
         const freshness = classifyFreshness(row.seen_at, now);
         const split = getActivitySplit(eid, today);
 
-        let currentCenter: string | null = null;
-        if (row.lat != null && row.lng != null && row.fix_at && now-Date.parse(row.fix_at)<=300000) {
-          let bestDist = Infinity;
-          for (const c of centers) {
-            const d = haversineM(row.lat, row.lng, c.latitude, c.longitude);
-            if (d <= GEOFENCE_RADIUS_M && d < bestDist) {
-              bestDist = d;
-              currentCenter = c.name;
-            }
-          }
-        }
+        const mode=activityNow(split,now);
+        const currentCenter=mode==='In DC'?split?.lastCenterName:null;
 
         const att = attendance.find(a => normEid(a.employeeId) === eid && a.date === today) ?? null;
         const openTickets = tickets.filter(
@@ -129,7 +118,7 @@ export const SessionTrackingView: React.FC<Props> = ({
           freshness,
           split,
           currentCenter,
-          isAtCenter: currentCenter !== null,
+          mode, isAtCenter: mode==='In DC',
           att,
           openTickets,
           hasGps,
@@ -142,18 +131,19 @@ export const SessionTrackingView: React.FC<Props> = ({
   const stats = useMemo(() => {
     const total = sessions.length;
     const live = sessions.filter(s => s.freshness === 'live').length;
-    const atCenter = sessions.filter(s => s.hasGps && s.isAtCenter).length;
-    const traveling = sessions.filter(s => s.hasGps && !s.isAtCenter).length;
+    const atCenter = sessions.filter(s => s.mode==='In DC').length;
+    const traveling = sessions.filter(s => s.mode==='Traveling').length;
     const lowBattery = sessions.filter(s => s.row.battery != null && s.row.battery <= 20).length;
-    return { total, live, atCenter, traveling, lowBattery };
+    return { total, live, atCenter, traveling, lowBattery, idle:sessions.filter(s=>s.mode==='Idle').length };
   }, [sessions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sessions.filter(s => {
       if (filter === 'low_battery' && !(s.row.battery != null && s.row.battery <= 20)) return false;
-      if (filter === 'at_center' && !(s.hasGps && s.isAtCenter)) return false;
-      if (filter === 'traveling' && !(s.hasGps && !s.isAtCenter)) return false;
+      if (filter === 'at_center' && !(s.mode==='In DC')) return false;
+      if (filter==='idle' && s.mode!=='Idle')return false;
+      if (filter === 'traveling' && !(s.mode==='Traveling')) return false;
       if (['live', 'delayed', 'stale', 'offline', 'none'].includes(filter) && s.freshness !== filter) return false;
       if (q) {
         return (
@@ -170,7 +160,8 @@ export const SessionTrackingView: React.FC<Props> = ({
   const filterOptions: { id: FilterId; label: string; count?: number }[] = [
     { id: 'all', label: 'All', count: stats.total },
     { id: 'live', label: 'Live', count: stats.live },
-    { id: 'at_center', label: 'At Center', count: stats.atCenter },
+    { id: 'at_center', label: 'In DC', count: stats.atCenter },
+    { id:'idle', label:'Idle', count:stats.idle },
     { id: 'traveling', label: 'Traveling', count: stats.traveling },
     { id: 'low_battery', label: 'Low Battery', count: stats.lowBattery },
     { id: 'offline', label: 'Offline' },
@@ -188,7 +179,7 @@ export const SessionTrackingView: React.FC<Props> = ({
               : 'Waiting for open phone feed — use manual roster or shift codes below if needed'}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {hasSharedTotals() ? 'Shared staff totals where available · Other times are browser estimates' : 'Times are browser estimates. Staff can sign in under Spare Inventory for shared totals.'}
+            Activity time covers GPS observed in this tab today. Open Route History for saved periods.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -208,7 +199,7 @@ export const SessionTrackingView: React.FC<Props> = ({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <button
           onClick={() => setFilter('all')}
           className={`text-left rounded-xl border bg-white p-4 transition hover:border-slate-300 ${
@@ -244,7 +235,7 @@ export const SessionTrackingView: React.FC<Props> = ({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">At Center</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">In DC</span>
             <Building2 className="w-4 h-4 text-blue-500" />
           </div>
           <div className="text-2xl font-bold text-blue-700 tabular-nums mt-1">{stats.atCenter}</div>
@@ -262,7 +253,20 @@ export const SessionTrackingView: React.FC<Props> = ({
             <Navigation className="w-4 h-4 text-amber-500" />
           </div>
           <div className="text-2xl font-bold text-amber-700 tabular-nums mt-1">{stats.traveling}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Outside center geofences</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Moving outside a DC</div>
+        </button>
+        <button
+          onClick={() => setFilter(filter === 'idle' ? 'all' : 'idle')}
+          className={`text-left rounded-xl border bg-white p-4 transition hover:border-violet-300 ${
+            filter === 'idle' ? 'border-violet-600 ring-1 ring-violet-500/20' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-700">Idle</span>
+            <Clock className="w-4 h-4 text-violet-500" />
+          </div>
+          <div className="text-2xl font-bold text-violet-700 tabular-nums mt-1">{stats.idle}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Stationary for 30s outside a DC</div>
         </button>
       </div>
 
@@ -385,8 +389,12 @@ export const SessionTrackingView: React.FC<Props> = ({
                   </div>
                 </div>
 
-                {/* Time Split: Active / In Center / Traveling */}
-                <div className="grid grid-cols-3 gap-2">
+                {/* Time Split: Active / In DC / Traveling */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-violet-50 border border-violet-100 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Idle</div>
+                    <div className="text-sm font-bold tabular-nums">{activeTime(s.split?.idleSeconds)}</div>
+                  </div>
                   <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active</div>
                     <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
@@ -394,7 +402,7 @@ export const SessionTrackingView: React.FC<Props> = ({
                     </div>
                   </div>
                   <div className="rounded-xl bg-blue-50/70 border border-blue-100 px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">In Center</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">In DC</div>
                     <div className="text-sm font-bold text-blue-900 tabular-nums mt-0.5">
                       {s.split ? activeTime(s.split.atCenterSeconds) : '—'}
                     </div>
@@ -417,11 +425,7 @@ export const SessionTrackingView: React.FC<Props> = ({
                     )}
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-800 truncate">
-                        {s.hasGps
-                          ? s.currentCenter
-                            ? `At ${s.currentCenter.replace(/_D$/, '')}`
-                            : 'Traveling / outside centers'
-                          : 'Waiting for GPS fix'}
+                        {s.currentCenter ? 'In DC · '+s.currentCenter : s.mode ?? 'Waiting for GPS'}
                       </div>
                       {s.hasGps && (
                         <div className="text-[11px] text-slate-400">

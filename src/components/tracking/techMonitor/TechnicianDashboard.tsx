@@ -1,6 +1,6 @@
 import {phoneStatus} from './phoneActivity';
 import {batteryText, type Reading} from './ShiftPanel';
-import {activeTime, getActivitySplit} from './activeTime';
+import {activeTime, getActivitySplit, activityNow, summarizeActivity} from './activeTime';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { ArrowLeft, Phone, Navigation, Crosshair, History, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -176,6 +176,7 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
 
   useEffect(() => { if (tab === 'Route History') void loadHistory(); /* eslint-disable-next-line */ }, [tab, eid]);
   const minute=Math.floor(Date.now()/60000);
+  const activity=useMemo(()=>summarizeActivity(hist.filter(h=>h.segment==null||Date.parse(h.recorded_at)>Date.now()-windowMs),centers),[hist,minute,windowMs,centers]);
   const route = useMemo(() => summariseRoute(hist.filter(h=>h.segment==null || Date.parse(h.recorded_at)>Date.now()-windowMs)), [hist,minute,windowMs]);
 
   // ── Render ─────────────────────────────────────────────────────
@@ -268,8 +269,10 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
               const split = getActivitySplit(eid, today);
               return (
                 <>
-                  <Field label="In center today" value={split ? activeTime(split.atCenterSeconds) : '—'} muted={!split} />
-                  <Field label="Traveling today" value={split ? activeTime(split.travelingSeconds) : '—'} muted={!split} />
+                  <Field label="Current activity" value={activityNow(split)??'Waiting for GPS'} />
+                  <Field label="Idle · observed" value={activeTime(split?.idleSeconds)} />
+                  <Field label="In DC · observed" value={split ? activeTime(split.atCenterSeconds) : '—'} muted={!split} />
+                  <Field label="Traveling · observed" value={split ? activeTime(split.travelingSeconds) : '—'} muted={!split} />
                 </>
               );
             })()}
@@ -364,6 +367,9 @@ export const TechnicianDashboard: React.FC<Props> = ({ tech, techIds, location, 
           {histState === 'ok' && route.points > 0 && (
             <>
               <div className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-2 sm:grid-cols-5 gap-4">
+                <Field label="Traveling" value={activeTime(activity.travelingSeconds)} />
+                <Field label="Idle" value={activeTime(activity.idleSeconds)} />
+                <Field label="In DC" value={activeTime(activity.atCenterSeconds)} />
                 <Field label="Recorded fixes" value={route.points} />
                 <Field label="Recorded distance" value={formatDistance(route.distanceM)} />
                 <Field label="First fix" value={formatDateTime(route.first)} />

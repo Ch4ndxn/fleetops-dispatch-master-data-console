@@ -20,7 +20,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { Center, Technician, TechnicianRoutePlan } from '../../types';
 import { Radio, Wifi, WifiOff, Copy, ExternalLink, MapPin } from 'lucide-react';
-import { activeTime, trackActiveSeconds, trackActivitySplit, refreshActivity } from './techMonitor/activeTime';
+import { activityNow, activeTime, trackActiveSeconds, trackActivitySplit, refreshActivity } from './techMonitor/activeTime';
 
 // ── Types ────────────────────────────────────────────────────────
 interface LiveLocation {
@@ -34,6 +34,8 @@ interface LiveLocation {
   charging?:   boolean | null;
   seen_at?:    string | null;
   active_seconds?: number | null;
+  activity?:string|null;
+  idle_seconds?:number|null;
   at_center_seconds?: number | null;
   traveling_seconds?: number | null;
 }
@@ -141,6 +143,11 @@ export const LiveTrackingPage: React.FC = () => {
     if(current && Date.parse(current.updated_at)>=Date.parse(row.fix_at))continue;
     const tech=technicians.find(t=>t.employeeId?.trim().toUpperCase()===id);
     liveLocations.set(id,{employee_id:id,tech_name:tech?.name||id,lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.fix_at});
+  }
+  for(const [id,loc] of liveLocations){
+    const split=trackActivitySplit(id,loc.updated_at,loc.lat,loc.lng,centers,loc.accuracy);
+    liveLocations.set(id,{...loc,activity:activityNow(split),idle_seconds:split?.idleSeconds,
+      at_center_seconds:split?.atCenterSeconds,traveling_seconds:split?.travelingSeconds});
   }
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'error' | 'disabled'>('connecting');
   const [selectedEid, setSelectedEid] = useState<string | null>(null);
@@ -251,7 +258,7 @@ export const LiveTrackingPage: React.FC = () => {
               const hasFix = row.lat != null && row.lng != null && Boolean(row.fix_at);
               const isNewerFix = hasFix && (!existing || new Date(row.fix_at!).getTime() >= new Date(existing.updated_at).getTime());
               const activeSeconds = trackActiveSeconds(key, row.seen_at);
-              const split = hasFix ? trackActivitySplit(key, row.fix_at, row.lat, row.lng, getCenters()) : null;
+
 
               if (isNewerFix) {
                 m.set(key, {
@@ -265,8 +272,6 @@ export const LiveTrackingPage: React.FC = () => {
                   charging: row.charging,
                   seen_at: row.seen_at,
                   active_seconds: activeSeconds ?? existing?.active_seconds,
-                  at_center_seconds: split?.atCenterSeconds ?? existing?.at_center_seconds,
-                  traveling_seconds: split?.travelingSeconds ?? existing?.traveling_seconds,
                 });
               } else if (existing) {
                 m.set(key, {
@@ -276,8 +281,6 @@ export const LiveTrackingPage: React.FC = () => {
                   charging: row.charging,
                   seen_at: row.seen_at,
                   active_seconds: activeSeconds ?? existing.active_seconds,
-                  at_center_seconds: split?.atCenterSeconds ?? existing.at_center_seconds,
-                  traveling_seconds: split?.travelingSeconds ?? existing.traveling_seconds,
                 });
               }
             }
@@ -392,7 +395,9 @@ export const LiveTrackingPage: React.FC = () => {
                   <td style="font-weight:600">${formatBattery(loc.battery, loc.charging)}</td></tr>` : ''}
               ${loc.active_seconds != null ? `<tr><td style="color:#64748b">Active time</td>
                   <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.active_seconds)}</td></tr>` : ''}
-              ${loc.at_center_seconds != null || loc.traveling_seconds != null ? `<tr><td style="color:#64748b">In center</td>
+              <tr><td>Activity</td><td>${loc.activity ?? 'Waiting for GPS'}</td></tr>
+              <tr><td>Idle</td><td>${activeTime(loc.idle_seconds)}</td></tr>
+              ${loc.at_center_seconds != null || loc.traveling_seconds != null ? `<tr><td style="color:#64748b">In DC</td>
                   <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.at_center_seconds ?? 0)}</td></tr>
                   <tr><td style="color:#64748b">Traveling</td>
                   <td style="font-weight:600;font-variant-numeric:tabular-nums">${activeTime(loc.traveling_seconds ?? 0)}</td></tr>` : ''}
@@ -539,9 +544,10 @@ export const LiveTrackingPage: React.FC = () => {
                       {loc.active_seconds != null && (
                         <div><span className="text-slate-400">Active time:</span> <span className="tabular-nums font-medium">{activeTime(loc.active_seconds)}</span></div>
                       )}
+                      <div className="font-semibold">{loc.activity ?? 'Waiting for GPS'}</div>
                       {(loc.at_center_seconds != null || loc.traveling_seconds != null) && (
                         <div className="tabular-nums">
-                          <span className="text-slate-400">In center:</span> {activeTime(loc.at_center_seconds ?? 0)} · <span className="text-slate-400">Traveling:</span> {activeTime(loc.traveling_seconds ?? 0)}
+                          <span className="text-slate-400">Idle:</span> {activeTime(loc.idle_seconds)} · <span>In DC:</span> {activeTime(loc.at_center_seconds ?? 0)} · <span className="text-slate-400">Traveling:</span> {activeTime(loc.traveling_seconds ?? 0)}
                         </div>
                       )}
                       <div><span className="text-slate-400">Accuracy:</span> ±{Math.round(loc.accuracy ?? 0)} m</div>

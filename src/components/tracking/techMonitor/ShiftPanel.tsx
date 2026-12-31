@@ -113,9 +113,7 @@ export function useShifts(base:Map<string,LatestLocation>) {
     const key=normEid(row.employee_id);
     const old=readings.get(key);
     const computedActive = row.active_seconds ?? trackActiveSeconds(key, row.seen_at);
-    if(row.lat!=null && row.lng!=null && row.fix_at){
-      trackActivitySplit(key, row.fix_at, row.lat, row.lng, centersForSplit);
-    }
+
     if(old && Date.parse(old.seen_at)>Date.parse(row.seen_at)) continue;
     readings.set(key,{...row,active_seconds:computedActive??old?.active_seconds});
     addLocation(row);
@@ -142,6 +140,9 @@ export function useShifts(base:Map<string,LatestLocation>) {
       readings.set(key,{...row,saved:true,active_seconds:live?.active_seconds});
     }
     addLocation(row);
+  }
+  for(const [eid,loc] of locations){
+    trackActivitySplit(eid,loc.updated_at,loc.lat,loc.lng,centersForSplit,loc.accuracy);
   }
   const panel=<>{access}<details className="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
     <summary className="font-semibold cursor-pointer">Optional individual shift code</summary>
